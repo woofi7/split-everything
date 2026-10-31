@@ -1,6 +1,7 @@
 import type { ApiClient } from './client'
 import type {
   SyncApi,
+  SyncDigest,
   SyncOperationRequest,
   SyncPullResult,
   SyncPushResult,
@@ -27,5 +28,9 @@ export class HttpSyncApi implements SyncApi {
 
   async acknowledge(groupCursors: Record<string, number>): Promise<void> {
     await this.api.post('/sync/ack', groupCursors)
+  }
+
+  digest(): Promise<SyncDigest[]> {
+    return this.api.get<SyncDigest[]>('/sync/digest')
   }
 }

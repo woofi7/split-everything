@@ -72,7 +72,17 @@ async function bootstrap(): Promise<void> {
   groupsStore.restoreMainGroup()
 
   const expenses = useExpensesStore()
-  expenses.attachSync(new SyncEngine(new HttpSyncApi(api)))
+  expenses.attachSync(
+    new SyncEngine(new HttpSyncApi(api), undefined, (drift) =>
+      reportClientError({
+        kind: 'sync-drift',
+        message:
+          `Sync drift in group ${drift.groupId}, ${drift.repaired ? 'repaired' : 'NOT repaired'}: ` +
+          `device ${drift.device.expenses} expenses/${drift.device.settlements} settlements, ` +
+          `server ${drift.server.expenses}/${drift.server.settlements}`,
+      }),
+    ),
+  )
   expenses.attachApi(api)
 
   const blocked = new Promise<'blocked'>((resolve) => {

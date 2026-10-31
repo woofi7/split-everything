@@ -287,6 +287,15 @@ export async function setCursor(groupId: string, serverSeq: number): Promise<voi
   await db.meta.put({ key: `${CURSOR_PREFIX}${groupId}`, value: String(serverSeq) })
 }
 
+export async function forgetCursor(groupId: string): Promise<void> {
+  await db.meta.delete(`${CURSOR_PREFIX}${groupId}`)
+}
+
+export async function forgetAllCursors(): Promise<void> {
+  const cursors = await db.meta.filter((row) => row.key.startsWith(CURSOR_PREFIX)).toArray()
+  await db.meta.bulkDelete(cursors.map((row) => row.key))
+}
+
 export async function getAllCursors(): Promise<Record<string, number>> {
   const rows = await db.meta.filter((row) => row.key.startsWith(CURSOR_PREFIX)).toArray()
 
@@ -306,8 +315,7 @@ export async function clearReplica(): Promise<void> {
     db.activity.clear(),
   ])
 
-  const cursors = await db.meta.filter((row) => row.key.startsWith(CURSOR_PREFIX)).toArray()
-  await db.meta.bulkDelete(cursors.map((row) => row.key))
+  await forgetAllCursors()
 }
 
 export async function resetDatabase(): Promise<void> {

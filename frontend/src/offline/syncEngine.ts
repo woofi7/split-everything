@@ -1,5 +1,7 @@
 import {
   db,
+  forgetAllCursors,
+  forgetCursor,
   getAllCursors,
   getDeviceId,
   setCursor,
@@ -11,6 +13,7 @@ import {
 import { tickClock, type VectorClock } from '@/domain/vectorClock'
 import type { SplitType } from '@/domain/splitting'
 import { newId } from '@/domain/ids'
+import { sha256Hex } from '@/domain/sha256'
 
 export interface SyncOperationRequest {
   operationId: string
@@ -94,6 +97,21 @@ export interface SyncApi {
     maxEntries: number
   }): Promise<SyncPullResult>
   acknowledge(groupCursors: Record<string, number>): Promise<void>
+  digest?(): Promise<SyncDigest[]>
+}
+
+export interface SyncDigest {
+  groupId: string
+  expenses: number
+  settlements: number
+  digest: string
+}
+
+export interface SyncDrift {
+  groupId: string
+  device: SyncDigest
+  server: SyncDigest
+  repaired: boolean
 }
 
 export interface EnqueueRequest {
@@ -105,6 +123,9 @@ export interface EnqueueRequest {
 }
 
 const MAX_PULL_PAGES = 50
+
+const FULL_RESYNC_VERSION = '1'
+const FULL_RESYNC_KEY = 'full-resync-version'
 
 function isRefusal(error: unknown): boolean {
   const status = (error as { status?: unknown } | null)?.status
@@ -119,10 +140,17 @@ export class SyncEngine {
   private flushing: Promise<SyncPushResult> | null = null
   private readonly api: SyncApi
   private readonly isOnline: () => boolean
+  private readonly onDrift: (drift: SyncDrift) => void
+  private readonly reread = new Set<string>()
 
-  constructor(api: SyncApi, isOnline: () => boolean = () => navigator.onLine) {
+  constructor(
+    api: SyncApi,
+    isOnline: () => boolean = () => navigator.onLine,
+    onDrift: (drift: SyncDrift) => void = () => {},
+  ) {
     this.api = api
     this.isOnline = isOnline
+    this.onDrift = onDrift
   }
 
   async enqueue(request: EnqueueRequest): Promise<OutboxOperation> {
@@ -264,10 +292,6 @@ export class SyncEngine {
         detectedAt: conflict.detectedAt,
       })
     }
-
-    for (const [groupId, serverSeq] of Object.entries(result.groupCursors)) {
-      await setCursor(groupId, serverSeq)
-    }
   }
 
   private async release(operation: OutboxOperation): Promise<void> {
@@ -336,6 +360,78 @@ export class SyncEngine {
   async pull(): Promise<void> {
     if (!this.isOnline()) return
 
+    await this.rereadEverythingOnce()
+    await this.pullPages()
+    await this.checkAgainstServer()
+  }
+
+  private async rereadEverythingOnce(): Promise<void> {
+    const done = await db.meta.get(FULL_RESYNC_KEY)
+    if (done?.value === FULL_RESYNC_VERSION) return
+
+    await forgetAllCursors()
+    await db.meta.put({ key: FULL_RESYNC_KEY, value: FULL_RESYNC_VERSION })
+  }
+
+  private async checkAgainstServer(): Promise<void> {
+    if (!this.api.digest) return
+
+    const drifted = await this.driftedGroups()
+    const toReread = drifted.filter((server) => !this.reread.has(server.groupId))
+    if (toReread.length === 0) return
+
+    for (const server of toReread) {
+      this.reread.add(server.groupId)
+      await this.dropServerCopy(server.groupId)
+    }
+    await this.pullPages()
+
+    const after = new Map((await this.serverDigests()).map((server) => [server.groupId, server]))
+    for (const before of toReread) {
+      const server = after.get(before.groupId) ?? before
+      const device = await localDigest(before.groupId)
+      this.onDrift({ groupId: before.groupId, device, server, repaired: device.digest === server.digest })
+    }
+  }
+
+  private async driftedGroups(): Promise<SyncDigest[]> {
+    const drifted: SyncDigest[] = []
+
+    for (const server of await this.serverDigests()) {
+      if (await this.hasLocalWork(server.groupId)) continue
+      if ((await localDigest(server.groupId)).digest !== server.digest) drifted.push(server)
+    }
+
+    return drifted
+  }
+
+  private async serverDigests(): Promise<SyncDigest[]> {
+    try {
+      return (await this.api.digest?.()) ?? []
+    } catch {
+      return []
+    }
+  }
+
+  private async hasLocalWork(groupId: string): Promise<boolean> {
+    const queued = await db.outbox
+      .where('groupId')
+      .equals(groupId)
+      .filter((row) => row.status === 'pending' || row.status === 'inflight')
+      .count()
+    if (queued > 0) return true
+
+    return (await db.conflicts.where('groupId').equals(groupId).count()) > 0
+  }
+
+  private async dropServerCopy(groupId: string): Promise<void> {
+    await db.expenses.where('groupId').equals(groupId).delete()
+    await db.settlements.where('groupId').equals(groupId).delete()
+    await db.comments.where('groupId').equals(groupId).delete()
+    await forgetCursor(groupId)
+  }
+
+  private async pullPages(): Promise<void> {
     const deviceId = await getDeviceId()
 
     for (let page = 0; page < MAX_PULL_PAGES; page++) {
@@ -565,5 +661,28 @@ function toLocalComment(payload: WirePayload, entry: SyncLogEntry): LocalComment
     isDeleted: Boolean(payload.isDeleted ?? false),
     vectorClock: entry.vectorClock,
     pending: false,
+  }
+}
+
+function cents(amount: number): string {
+  return String(Math.round(amount * 100))
+}
+
+export async function localDigest(groupId: string): Promise<SyncDigest> {
+  const expenses = (await db.expenses.where('groupId').equals(groupId).toArray()).filter((row) => !row.isDeleted)
+  const settlements = (await db.settlements.where('groupId').equals(groupId).toArray()).filter(
+    (row) => !row.isDeleted,
+  )
+
+  const lines = [
+    ...expenses.map((row) => `e:${row.id}:${row.revision}:${cents(row.amountInBaseCurrency)}`),
+    ...settlements.map((row) => `s:${row.id}:${cents(row.amountInBaseCurrency)}`),
+  ].sort()
+
+  return {
+    groupId,
+    expenses: expenses.length,
+    settlements: settlements.length,
+    digest: sha256Hex(lines.join('\n')),
   }
 }

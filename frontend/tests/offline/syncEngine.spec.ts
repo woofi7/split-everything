@@ -171,8 +171,21 @@ describe('offline sync engine', () => {
     expect((await db.expenses.get('expense-1'))?.pending).toBe(false)
   })
 
-  it('records the server cursor after a push', async () => {
-    const engine = new SyncEngine(fakeApi(), () => true)
+  it('leaves the cursor alone after a push, so what other phones wrote still arrives', async () => {
+    await setCursor(groupId, 3)
+    const engine = new SyncEngine(fakeApi({
+      push: vi.fn(async (request) => ({
+        accepted: request.operations.map((operation) => ({
+          operationId: operation.operationId,
+          entityId: operation.entityId,
+          serverSeq: 9,
+          vectorClock: operation.vectorClock,
+        })),
+        conflicts: [],
+        rejected: [],
+        groupCursors: { [groupId]: 9 },
+      })),
+    }), () => true)
     await engine.enqueue({
       entityType: 'Expense',
       entityId: 'expense-1',
@@ -183,7 +196,7 @@ describe('offline sync engine', () => {
 
     await engine.flush()
 
-    expect(await getCursor(groupId)).toBe(1)
+    expect(await getCursor(groupId)).toBe(3)
   })
 
   it('does nothing while offline', async () => {
@@ -748,6 +761,7 @@ describe('offline sync engine', () => {
   })
 
   it('pulls from the cursor it already has', async () => {
+    await db.meta.put({ key: 'full-resync-version', value: '1' })
     await setCursor(groupId, 12)
     const api = fakeApi()
     const engine = new SyncEngine(api, () => true)
