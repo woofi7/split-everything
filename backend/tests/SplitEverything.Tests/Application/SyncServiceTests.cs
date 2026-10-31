@@ -626,14 +626,55 @@ public class SyncServiceTests(PostgresFixture fixture) : ServiceTestBase(fixture
     }
 
     [Fact]
-    public async Task An_empty_push_still_returns_the_current_cursors()
+    public async Task A_push_never_hands_back_cursors_that_would_skip_what_others_wrote()
     {
-        var (userId, group, _, _) = await SetupAsync();
+        var (userId, group, alice, bob) = await SetupAsync();
+        var fromA = Guid.CreateVersion7();
+        var fromB = Guid.CreateVersion7();
 
-        var result = await Sync.PushAsync(userId, new SyncPushRequest(TestData.DeviceB, []));
+        await Sync.PushAsync(userId, new SyncPushRequest(TestData.DeviceA, [
+            Operation(group.Id, SyncEntityType.Expense, fromA, SyncOperation.Create,
+                ExpenseJson(fromA, group.Id, alice, 40m, "Written by A", [(alice, 20m), (bob, 20m)]),
+                Clocks((TestData.DeviceA, 1)))
+        ]));
+        var pushOfB = await Sync.PushAsync(userId, new SyncPushRequest(TestData.DeviceB, [
+            Operation(group.Id, SyncEntityType.Expense, fromB, SyncOperation.Create,
+                ExpenseJson(fromB, group.Id, alice, 10m, "Written by B", [(alice, 5m), (bob, 5m)]),
+                Clocks((TestData.DeviceB, 1)))
+        ]));
 
-        result.Accepted.ShouldBeEmpty();
-        result.GroupCursors.ShouldNotBeEmpty();
+        pushOfB.GroupCursors.ShouldBeEmpty();
+
+        var pull = await Sync.PullAsync(userId, new SyncPullRequest(TestData.DeviceB, new Dictionary<Guid, long>(), 500));
+        pull.Entries.Select(e => e.EntityId).ShouldContain(fromA);
+        pull.Entries.Select(e => e.EntityId).ShouldContain(fromB);
+    }
+
+    [Fact]
+    public async Task The_digest_changes_when_an_expense_is_edited_and_matches_the_shared_format()
+    {
+        var (userId, group, alice, bob) = await SetupAsync();
+        var expenseId = Guid.CreateVersion7();
+
+        await Sync.PushAsync(userId, new SyncPushRequest(TestData.DeviceB, [
+            Operation(group.Id, SyncEntityType.Expense, expenseId, SyncOperation.Create,
+                ExpenseJson(expenseId, group.Id, alice, 40m, "Dinner", [(alice, 20m), (bob, 20m)]),
+                Clocks((TestData.DeviceB, 1)))
+        ]));
+
+        var before = (await Sync.DigestAsync(userId)).Single(d => d.GroupId == group.Id);
+        before.Expenses.ShouldBe(1);
+        before.Digest.ShouldBe(SyncDigest.Of([SyncDigest.ExpenseLine(expenseId, 1, 40m)]));
+
+        await Sync.PushAsync(userId, new SyncPushRequest(TestData.DeviceB, [
+            Operation(group.Id, SyncEntityType.Expense, expenseId, SyncOperation.Update,
+                ExpenseJson(expenseId, group.Id, alice, 50m, "Dinner", [(alice, 25m), (bob, 25m)]),
+                Clocks((TestData.DeviceB, 2)))
+        ]));
+
+        var after = (await Sync.DigestAsync(userId)).Single(d => d.GroupId == group.Id);
+        after.Digest.ShouldNotBe(before.Digest);
+        after.Digest.ShouldBe(SyncDigest.Of([SyncDigest.ExpenseLine(expenseId, 2, 50m)]));
     }
 
     private async Task<Guid> CreateConflictAsync(Guid userId, Guid groupId, Guid alice)

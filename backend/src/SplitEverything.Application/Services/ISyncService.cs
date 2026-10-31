@@ -12,4 +12,6 @@ public interface ISyncService
     Task<SyncConflictDto> ResolveConflictAsync(Guid userId, ResolveConflictRequest request, CancellationToken ct = default);
 
     Task AcknowledgeAsync(Guid userId, string deviceId, IReadOnlyDictionary<Guid, long> groupCursors, CancellationToken ct = default);
+
+    Task<IReadOnlyList<SyncDigestDto>> DigestAsync(Guid userId, CancellationToken ct = default);
 }

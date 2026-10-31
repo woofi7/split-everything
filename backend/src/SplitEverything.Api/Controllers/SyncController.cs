@@ -28,6 +28,10 @@ public sealed class SyncController(
         return NoContent();
     }
 
+    [HttpGet("digest")]
+    public async Task<ActionResult<IReadOnlyList<SyncDigestDto>>> Digest(CancellationToken ct)
+        => Ok(await sync.DigestAsync(UserId, ct));
+
     [HttpGet("conflicts")]
     public async Task<ActionResult<IReadOnlyList<SyncConflictDto>>> Conflicts(
         [FromQuery] Guid? groupId, CancellationToken ct)

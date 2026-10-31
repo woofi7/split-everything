@@ -108,8 +108,7 @@ public sealed class SyncService(
                 conflict.EntityType, conflict.EntityId, conflict.GroupId, userId, request.DeviceId,
                 string.Join(", ", conflict.ConflictingFields));
 
-        var cursors = await CursorsAsync(membership, ct);
-        var result = new SyncPushResult(accepted, conflicts, rejected, cursors);
+        var result = new SyncPushResult(accepted, conflicts, rejected, new Dictionary<Guid, long>());
 
         foreach (var groupId in touchedGroups)
             await broadcaster.BroadcastAsync(groupId, result, request.DeviceId, ct);
@@ -866,10 +865,34 @@ public sealed class SyncService(
             .Select(m => m.GroupId)
             .ToListAsync(ct)).ToHashSet();
 
-    private async Task<Dictionary<Guid, long>> CursorsAsync(HashSet<Guid> groupIds, CancellationToken ct)
-        => await db.Groups
-            .Where(g => groupIds.Contains(g.Id))
-            .ToDictionaryAsync(g => g.Id, g => g.SequenceCounter, ct);
+    public async Task<IReadOnlyList<SyncDigestDto>> DigestAsync(Guid userId, CancellationToken ct = default)
+    {
+        var membership = await MembershipAsync(userId, ct);
+
+        var expenses = await db.Expenses.AsNoTracking()
+            .Where(e => membership.Contains(e.GroupId) && !e.IsDeleted)
+            .Select(e => new { e.GroupId, e.Id, e.Revision, e.AmountInBaseCurrency })
+            .ToListAsync(ct);
+        var settlements = await db.Settlements.AsNoTracking()
+            .Where(s => membership.Contains(s.GroupId) && !s.IsDeleted)
+            .Select(s => new { s.GroupId, s.Id, s.AmountInBaseCurrency })
+            .ToListAsync(ct);
+
+        return membership
+            .Select(groupId =>
+            {
+                var expenseLines = expenses.Where(e => e.GroupId == groupId)
+                    .Select(e => SyncDigest.ExpenseLine(e.Id, e.Revision, e.AmountInBaseCurrency))
+                    .ToList();
+                var settlementLines = settlements.Where(s => s.GroupId == groupId)
+                    .Select(s => SyncDigest.SettlementLine(s.Id, s.AmountInBaseCurrency))
+                    .ToList();
+
+                return new SyncDigestDto(groupId, expenseLines.Count, settlementLines.Count,
+                    SyncDigest.Of(expenseLines.Concat(settlementLines)));
+            })
+            .ToList();
+    }
 
     private SyncConflictDto Rehydrate(SyncConflictDto dto)
     {

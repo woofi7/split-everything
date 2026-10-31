@@ -70,3 +70,5 @@ public sealed record SyncPullResult(
 public sealed record ResolveConflictRequest(Guid ConflictId, ConflictResolution Resolution, string? MergedPayloadJson);
 
 public sealed record CompactionResult(Guid GroupId, Guid? SnapshotId, int CompactedEntries, int TrimmedEntries, long UpToServerSeq);
+
+public sealed record SyncDigestDto(Guid GroupId, int Expenses, int Settlements, string Digest);
