@@ -58,8 +58,7 @@ describe('syncing around the sign-in page', () => {
     sync.pull.mockClear()
 
     window.dispatchEvent(new Event('online'))
-    await settle()
 
-    expect(sync.pull).toHaveBeenCalled()
+    await vi.waitFor(() => expect(sync.pull).toHaveBeenCalled())
   })
 })
