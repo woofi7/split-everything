@@ -33,12 +33,15 @@ const groups = useGroupsStore()
 const auth = useAuthStore()
 const expenses = useExpensesStore()
 
+const requestedGroup = typeof route.params.groupId === 'string' ? route.params.groupId : ''
+let hasChosenGroup = false
+
 onMounted(async () => {
   await groups.loadAll()
   await expenses.hydrate()
 
-  const requested = route.params.groupId
-  if (typeof requested === 'string' && requested) groups.setMainGroup(requested)
+  if (requestedGroup) groups.setMainGroup(requestedGroup)
+  hasChosenGroup = true
 
   await loadMainGroup()
 })
@@ -51,7 +54,7 @@ watch(() => groups.mainGroupId, (id) => {
   void loadMainGroup()
 
   const named = route.params.groupId
-  if (id && typeof named === 'string' && named && named !== id) {
+  if (hasChosenGroup && id && typeof named === 'string' && named && named !== id) {
     void router.replace({ name: 'group', params: { groupId: id } })
   }
 })

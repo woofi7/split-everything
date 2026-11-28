@@ -112,6 +112,8 @@ export const useGroupsStore = defineStore('groups', () => {
   }
 
   function settleMainGroup(): void {
+    if (groups.value.length === 0) return
+
     const candidates = groups.value.filter((group) => !group.isArchived)
 
     if (mainGroupId.value && candidates.some((group) => group.id === mainGroupId.value)) return

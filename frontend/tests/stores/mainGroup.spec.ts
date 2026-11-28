@@ -214,3 +214,22 @@ describe('the main group', () => {
     })
   })
 })
+
+describe('the main group on a device with nothing cached yet', () => {
+  beforeEach(async () => {
+    setActivePinia(createPinia())
+    localStorage.clear()
+    await resetDatabase()
+  })
+
+  it('keeps the one it remembered rather than forgetting it before the server answers', async () => {
+    localStorage.setItem('split-everything.main-group', 'g2')
+    const { store } = storeWith()
+    store.restoreMainGroup()
+
+    await store.loadAll()
+
+    expect(store.mainGroupId).toBe('g2')
+    expect(localStorage.getItem('split-everything.main-group')).toBe('g2')
+  })
+})
