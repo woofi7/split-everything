@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { calendarDay } from '@/domain/buckets'
 import { intlLocale, t } from '@/i18n'
 import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
 import { RouterLink } from 'vue-router'
@@ -132,7 +133,7 @@ const memberName = (memberId: string) =>
     .find((member) => member.id === memberId)?.displayName ?? ''
 
 const settledOn = (iso: string) =>
-  new Date(iso).toLocaleDateString(intlLocale.value, { day: 'numeric', month: 'short' })
+  calendarDay(iso).toLocaleDateString(intlLocale.value, { day: 'numeric', month: 'short' })
 
 async function unsettle(settlementId: string): Promise<void> {
   try {

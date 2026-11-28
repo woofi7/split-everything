@@ -334,15 +334,16 @@ describe('DashboardView on the main group', () => {
       expect(link!.props().to).toEqual({ name: 'add-settlement', query: { groupId: GROUP_ID } })
     })
 
-    it('keeps the simplify toggle beside the list it switches', async () => {
+    it('leaves the transfers to the settlement page', async () => {
       const { wrapper } = await mountView(DashboardView, {
         api: fakeApi({ '/groups': () => testGroup() }),
         expenses: [testExpense({ paidByMemberId: ALICE })],
       })
       await settle()
 
-      const html = wrapper.html()
-      expect(html.indexOf('toggle-simplify')).toBeGreaterThan(html.indexOf('Settle up in 1 transfer'))
+      expect(wrapper.find('[data-testid="toggle-simplify"]').exists()).toBe(false)
+      expect(wrapper.text()).not.toContain('Settle up in 1 transfer')
+      expect(wrapper.find('[data-testid="settle-up"]').exists()).toBe(true)
     })
   })
 

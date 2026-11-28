@@ -2,7 +2,13 @@
 import { t } from '@/i18n'
 import { RouterLink } from 'vue-router'
 
-defineProps<{ current: 'expense' | 'payment' | 'settlement' }>()
+defineProps<{ current: 'expense' | 'settlement' | 'other' }>()
+
+const tabs = [
+  { kind: 'expense', route: 'add-expense', label: 'Expense' },
+  { kind: 'settlement', route: 'add-settlement', label: 'Settlement' },
+  { kind: 'other', route: 'add-other', label: 'Other' },
+] as const
 </script>
 <template>
   <div
@@ -12,31 +18,15 @@ defineProps<{ current: 'expense' | 'payment' | 'settlement' }>()
     :aria-label="t('What to record')"
   >
     <RouterLink
-      :to="{ name: 'add-expense' }"
+      v-for="tab in tabs"
+      :key="tab.kind"
+      :to="{ name: tab.route }"
       replace
-      data-testid="record-expense"
+      :data-testid="`record-${tab.kind}`"
       class="tap-target flex items-center justify-center rounded-lg text-sm font-medium"
-      :class="current === 'expense' ? 'bg-[var(--surface-raised)] text-accent' : 'text-[var(--text-muted)]'"
-      :aria-current="current === 'expense' ? 'page' : undefined"
-    >{{ t('Expense') }}
-    </RouterLink>
-    <RouterLink
-      :to="{ name: 'add-payment' }"
-      replace
-      data-testid="record-payment"
-      class="tap-target flex items-center justify-center rounded-lg text-sm font-medium"
-      :class="current === 'payment' ? 'bg-[var(--surface-raised)] text-accent' : 'text-[var(--text-muted)]'"
-      :aria-current="current === 'payment' ? 'page' : undefined"
-    >{{ t('Payment') }}
-    </RouterLink>
-    <RouterLink
-      :to="{ name: 'add-settlement' }"
-      replace
-      data-testid="record-settlement"
-      class="tap-target flex items-center justify-center rounded-lg text-sm font-medium"
-      :class="current === 'settlement' ? 'bg-[var(--surface-raised)] text-accent' : 'text-[var(--text-muted)]'"
-      :aria-current="current === 'settlement' ? 'page' : undefined"
-    >{{ t('Settlement') }}
+      :class="current === tab.kind ? 'bg-[var(--surface-raised)] text-accent' : 'text-[var(--text-muted)]'"
+      :aria-current="current === tab.kind ? 'page' : undefined"
+    >{{ t(tab.label) }}
     </RouterLink>
   </div>
 </template>

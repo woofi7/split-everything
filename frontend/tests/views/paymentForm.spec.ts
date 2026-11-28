@@ -132,13 +132,13 @@ describe('recording a payment', () => {
   })
 })
 
+const SettlementForm = defineComponent({
+  render: () => h(PaymentFormView, { kind: 'settlement' }),
+})
+
 describe('recording a settlement', () => {
   const BOB_USER = 'user-bob'
   const TRIP_ID = 'group-trip'
-
-  const SettlementForm = defineComponent({
-    render: () => h(PaymentFormView, { kind: 'settlement' }),
-  })
 
   const withBob = (overrides = {}) => {
     const base = testGroup(overrides)
@@ -330,5 +330,59 @@ describe('recording a plain payment', () => {
 
     expect(mounted.wrapper.find('[data-testid="move-elsewhere"]').exists()).toBe(false)
     expect((mounted.wrapper.find('[data-testid="amount"]').element as HTMLInputElement).value).toBe('')
+  })
+})
+
+describe('the suggested transfers on the settlement page', () => {
+  const owing = () => [testExpense()]
+
+  async function mountSettlement() {
+    route.query = { groupId: GROUP_ID }
+    const mounted = await mountView(SettlementForm, {
+      api: fakeApi({ '/groups': () => testGroup() }),
+      groups: [testGroup()],
+      expenses: owing(),
+    })
+    await settle()
+    return mounted
+  }
+
+  it('lists who pays whom to settle up, and fills the form with the one picked', async () => {
+    const { wrapper } = await mountSettlement()
+
+    const card = wrapper.find('[data-testid="settle-up-suggestions"]')
+    expect(card.text()).toContain('Settle up in 1 transfer')
+    expect(card.text()).toContain('Bob pays Alice')
+
+    await wrapper.find('[data-testid="amount"]').setValue('1')
+    await wrapper.find('[data-testid="suggested-transfer"]').trigger('click')
+    await settle(1)
+
+    expect(chosenValue(wrapper, 'paid-from')).toBe(BOB)
+    expect(chosenValue(wrapper, 'paid-to')).toBe(ALICE)
+    expect((wrapper.find('[data-testid="amount"]').element as HTMLInputElement).value).toBe('30.00')
+    expect(wrapper.find('[data-testid="suggested-transfer"]').attributes('aria-pressed')).toBe('true')
+  })
+
+  it('switches between the simplified plan and who owes whom', async () => {
+    const { wrapper } = await mountSettlement()
+
+    await wrapper.find('[data-testid="toggle-simplify"]').trigger('click')
+    expect(wrapper.find('[data-testid="settle-up-suggestions"]').text()).toContain('Who owes whom')
+    await wrapper.find('[data-testid="toggle-simplify"]').trigger('click')
+    expect(wrapper.find('[data-testid="settle-up-suggestions"]').text()).toContain('Settle up in 1 transfer')
+  })
+
+  it('is not on the payment page, nor when nothing is owed', async () => {
+    route.query = { groupId: GROUP_ID }
+    const payment = await mountView(PaymentFormView, { api: fakeApi({ '/groups': () => testGroup() }), groups: [testGroup()], expenses: owing() })
+    expect(payment.wrapper.find('[data-testid="settle-up-suggestions"]').exists()).toBe(false)
+    expect(payment.wrapper.find('[data-testid="record-other"]').attributes('aria-current')).toBe('page')
+
+    const settled = await mountView(SettlementForm, {
+      api: fakeApi({ '/groups': () => testGroup() }),
+      groups: [testGroup()],
+    })
+    expect(settled.wrapper.find('[data-testid="settle-up-suggestions"]').exists()).toBe(false)
   })
 })

@@ -64,7 +64,7 @@ describe('a phone that drifted from the server', () => {
   })
 
   it('rebuilds a group whose digest differs from the server, and says so', async () => {
-    await db.meta.put({ key: 'full-resync-version', value: '2' })
+    await db.meta.put({ key: 'full-resync-version', value: '3' })
     const log = [expenseEntry(1, 'dinner', 40), expenseEntry(2, 'dinner', 55, 2)]
     await setCursor(groupId, 2)
     await db.expenses.put({ ...JSON.parse(log[0].payloadJson), splitType: 'Equal', pending: false } as never)
@@ -86,7 +86,7 @@ describe('a phone that drifted from the server', () => {
   })
 
   it('leaves a group alone while it still has changes waiting to go up', async () => {
-    await db.meta.put({ key: 'full-resync-version', value: '2' })
+    await db.meta.put({ key: 'full-resync-version', value: '3' })
     await db.outbox.put({
       operationId: 'op-1', entityType: 'Expense', entityId: 'mine', operation: 'Create', groupId,
       payloadJson: '{}', vectorClock: {}, clientTimestamp: '', sequence: 1, status: 'pending', attempts: 0, lastError: null,
@@ -101,7 +101,7 @@ describe('a phone that drifted from the server', () => {
   })
 
   it('does not rebuild the same group twice in one session', async () => {
-    await db.meta.put({ key: 'full-resync-version', value: '2' })
+    await db.meta.put({ key: 'full-resync-version', value: '3' })
     const api = serverWith([], () => [{ groupId, expenses: 1, settlements: 0, digest: 'never-matches' }])
     const drifts: unknown[] = []
     const engine = new SyncEngine(api, () => true, (drift) => drifts.push(drift))

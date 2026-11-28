@@ -124,7 +124,7 @@ export interface EnqueueRequest {
 
 const MAX_PULL_PAGES = 50
 
-const FULL_RESYNC_VERSION = '2'
+const FULL_RESYNC_VERSION = '3'
 const FULL_RESYNC_KEY = 'full-resync-version'
 
 function isRefusal(error: unknown): boolean {

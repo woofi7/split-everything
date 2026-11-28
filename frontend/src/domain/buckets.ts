@@ -4,6 +4,13 @@ export type Granularity = 'day' | 'week' | 'month'
 
 const MAX_BUCKETS = 400
 
+export function calendarDay(when: string | Date): Date {
+  const iso = typeof when === 'string' ? when : when.toISOString()
+  const [year, month, day] = iso.slice(0, 10).split('-').map(Number)
+
+  return new Date(year, month - 1, day)
+}
+
 export function parseBucket(bucket: string): Date {
   const [year, month, day] = bucket.split('T')[0].split('-').map(Number)
 

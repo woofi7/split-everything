@@ -15,6 +15,7 @@ import { resolveIcon } from '@/domain/icons'
 import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome'
 import CountryFlag from '@/components/ui/CountryFlag.vue'
 import { countryName } from '@/domain/countries'
+import { calendarDay } from '@/domain/buckets'
 import { useApi } from '@/api/provider'
 
 const route = useRoute()
@@ -189,7 +190,7 @@ async function remove(): Promise<void> {
         </div>
         <p class="mt-1 text-sm text-[var(--text-muted)]">
           {{ paidByLine }} on
-          {{ new Date(expense.spentAt).toLocaleDateString(intlLocale) }}
+          {{ calendarDay(expense.spentAt).toLocaleDateString(intlLocale) }}
         </p>
         <ul
           v-if="sharedPayers.length > 1"
@@ -221,7 +222,7 @@ async function remove(): Promise<void> {
         >
           ≈ {{ formatMoney(expense.amountInBaseCurrency, group.baseCurrency) }}
           · {{ formatRate(expense.currency, group.baseCurrency, expense.exchangeRate) }}
-          · {{ t('rate of {date}', { date: new Date(expense.spentAt).toLocaleDateString(intlLocale) }) }}
+          · {{ t('rate of {date}', { date: calendarDay(expense.spentAt).toLocaleDateString(intlLocale) }) }}
           <span v-if="expense.rateIsEstimate || expense.pending" class="text-accent">
             · {{ t('estimate, corrected when back online') }}
           </span>

@@ -19,9 +19,11 @@ const push = vi.fn()
 const replace = vi.fn()
 let routeParams: Record<string, string> = {}
 
+const routerBack = vi.hoisted(() => vi.fn())
+
 vi.mock('vue-router', () => ({
   useRoute: () => ({ params: routeParams, query: {}, fullPath: '/add' }),
-  useRouter: () => ({ push, replace }),
+  useRouter: () => ({ push, replace, back: routerBack, resolve: (to: { params?: Record<string, string> }) => ({ fullPath: `/groups/${to.params?.groupId}/expenses/${to.params?.expenseId}` }) }),
   RouterLink: RouterLinkStub,
 }))
 
@@ -45,19 +47,34 @@ const categories: Category[] = [
 ]
 
 describe('filing an expense', () => {
-  async function mountForm() {
+  async function mountForm(optionalFields: string[] = ['category']) {
     routeParams = {}
+    const group = testGroup({ optionalFields })
 
     const mounted = await mountView(ExpenseFormView, {
       api: fakeApi({
         '/groups/group-1/categories': () => categories,
-        '/groups': () => testGroup(),
+        '/groups': () => group,
       }),
-      groups: [testGroup()],
+      groups: [group],
     })
     await settle()
     return mounted
   }
+
+  it('hides the category, and files nothing, when the group has not turned it on', async () => {
+    const { wrapper, expensesStore } = await mountForm([])
+
+    expect(wrapper.find('[data-testid="category"]').exists()).toBe(false)
+
+    await wrapper.find('input[placeholder="Groceries"]').setValue('Metro plus')
+    await wrapper.find('input[inputmode="decimal"]').setValue('12')
+    await settle()
+    await wrapper.find('form').trigger('submit')
+    await vi.waitFor(() => expect(expensesStore.forGroup('group-1')).toHaveLength(1))
+
+    expect(expensesStore.forGroup('group-1')[0].categoryKey ?? null).toBeNull()
+  })
 
   it('guesses from what the expense is called', async () => {
     const { wrapper } = await mountForm()

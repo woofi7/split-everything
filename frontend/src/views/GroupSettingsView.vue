@@ -159,7 +159,8 @@ const themeName = ref('')
 const optionalFields = ref<string[]>([])
 
 const OPTIONAL_FIELDS = [
-  { key: 'country', label: t('Country'), hint: t('A country for each expense, with its flag on the card and a breakdown in the stats.') },
+  { key: 'country', label: t('Country') },
+  { key: 'category', label: t('Category') },
 ]
 
 function toggleOptionalField(key: string, on: boolean): void {
@@ -589,44 +590,32 @@ async function unarchive(): Promise<void> {
     </section>
     <section class="surface-card mb-4 p-4" data-testid="optional-fields">
       <h2 class="mb-1 text-sm font-medium text-[var(--text-muted)]">{{ t('Optional fields') }}</h2>
-      <p class="mb-2 text-xs text-[var(--text-muted)]">{{ t('Extra fields shown when adding or editing an expense in this group.') }}</p>
       <label
         v-for="field in OPTIONAL_FIELDS"
         :key="field.key"
-        class="flex cursor-pointer items-start gap-3 rounded-lg p-2"
+        class="flex cursor-pointer items-center gap-3 rounded-lg p-2"
         :class="canAdminister ? '' : 'cursor-not-allowed opacity-70'"
       >
         <input
           type="checkbox"
-          class="mt-1"
           :data-testid="`optional-field-${field.key}`"
           :checked="optionalFields.includes(field.key)"
           :disabled="!canAdminister"
           @change="toggleOptionalField(field.key, ($event.target as HTMLInputElement).checked)"
         />
-        <span class="min-w-0">
-          <span class="block text-sm">{{ field.label }}</span>
-          <span class="block text-xs text-[var(--text-muted)]">{{ field.hint }}</span>
-        </span>
+        <span class="text-sm">{{ field.label }}</span>
       </label>
       <p v-if="!canAdminister" class="mt-2 text-xs text-[var(--text-muted)]">{{ t('Only an owner or an admin can change this.') }}
       </p>
     </section>
     <section class="surface-card mb-4 flex flex-col gap-2 p-4" data-testid="group-tools">
-      <h2 class="text-sm font-medium text-[var(--text-muted)]">{{ t('Clean up and import') }}</h2>
+      <h2 class="text-sm font-medium text-[var(--text-muted)]">{{ t('Clean up') }}</h2>
       <RouterLink
         :to="{ name: 'group-duplicates', params: { groupId } }"
         data-testid="duplicates-link"
         class="btn btn-press btn-secondary w-full"
         style="border-color: var(--border)"
       >{{ t('Find duplicate expenses') }}
-      </RouterLink>
-      <RouterLink
-        :to="{ name: 'group-import-grab', params: { groupId } }"
-        data-testid="grab-import-link"
-        class="btn btn-press btn-secondary w-full"
-        style="border-color: var(--border)"
-      >{{ t('Import Grab rides') }}
       </RouterLink>
     </section>
     <CollapsibleSection :title="t('Categories')" :count="categories.length" testid="categories">

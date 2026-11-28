@@ -1,9 +1,7 @@
 <script setup lang="ts">
 import { intlLocale, t } from '@/i18n'
 import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
-import { RouterLink, useRoute, useRouter } from 'vue-router'
-import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome'
-import { faReceipt } from '@fortawesome/free-solid-svg-icons'
+import { useRoute, useRouter } from 'vue-router'
 import AppShell from '@/components/layout/AppShell.vue'
 import AddKindSwitch from '@/components/expenses/AddKindSwitch.vue'
 import CategoryPicker from '@/components/expenses/CategoryPicker.vue'
@@ -20,7 +18,7 @@ import { formatCompact, formatMoney, formatRate, parseAmountInput, roundMoney } 
 import { useFitText } from '@/ui/fitText'
 import { memberColor, memberColors } from '@/domain/memberColors'
 import { lastExpenseDate, rememberExpenseDate, today } from '@/domain/lastExpenseDate'
-import { bucketOf } from '@/domain/buckets'
+import { bucketOf, calendarDay } from '@/domain/buckets'
 import { categoryFor, guessCategory } from '@/domain/categories'
 import { lastExpensePayer, rememberExpensePayer } from '@/domain/lastExpensePayer'
 import { currencyChoices, lastExpenseCurrency, rememberExpenseCurrency } from '@/domain/currencies'
@@ -131,6 +129,7 @@ const group = computed(() => groups.groups.find((candidate) => candidate.id === 
 const countryCode = ref<string | null>(null)
 const countryTouched = ref(false)
 const showCountry = computed(() => (group.value?.optionalFields ?? []).includes('country'))
+const showCategory = computed(() => (group.value?.optionalFields ?? []).includes('category'))
 
 const groupCountries = computed(() => {
   const counts = new Map<string, number>()
@@ -580,7 +579,7 @@ async function save(): Promise<void> {
     splitType: splitType.value,
     participantIds: participantIds.value,
     splitValues: splitValues.value,
-    categoryKey: categoryKey.value,
+    ...(showCategory.value ? { categoryKey: categoryKey.value } : {}),
     ...(showCountry.value ? { countryCode: countryCode.value } : {}),
   }
 
@@ -600,10 +599,14 @@ async function save(): Promise<void> {
     if (editingId.value) {
       await expenses.edit(editingId.value, fields)
 
-      await router.replace({
+      const expensePage = {
         name: 'expense',
         params: { groupId: group.value.id, expenseId: editingId.value },
-      })
+      }
+      const cameFrom = typeof window !== 'undefined' ? window.history.state?.back : null
+
+      if (cameFrom && cameFrom === router.resolve(expensePage).fullPath) router.back()
+      else await router.replace(expensePage)
     } else {
       const added = await expenses.add({ groupId: group.value.id, ...fields })
 
@@ -614,7 +617,7 @@ async function save(): Promise<void> {
       await router.replace({
         name: 'group',
         params: { groupId: group.value.id },
-        query: { month: bucketOf(fields.spentAt, 'month'), added: added.id },
+        query: { month: bucketOf(calendarDay(spentAt.value), 'month'), added: added.id },
       })
     }
   } catch (caught) {
@@ -631,16 +634,6 @@ async function save(): Promise<void> {
     :back-label="isEditing ? 'Expense' : 'Dashboard'"
   >
     <AddKindSwitch v-if="!isEditing" current="expense" />
-    <RouterLink
-      v-if="!isEditing && groupId"
-      :to="{ name: 'receipt-expense', params: { groupId } }"
-      data-testid="split-receipt"
-      class="btn btn-press btn-secondary mb-3 w-full text-sm"
-      style="border-color: var(--border)"
-    >
-      <FontAwesomeIcon :icon="faReceipt" class="h-4 w-4" aria-hidden="true" />
-      {{ t('Split a receipt item by item') }}
-    </RouterLink>
     <form class="flex flex-col gap-3" @submit.prevent="save">
       <div class="flex items-end gap-3">
         <label class="flex min-w-0 flex-1 flex-col gap-1">
@@ -740,7 +733,7 @@ async function save(): Promise<void> {
             @update:model-value="selectGroup($event ?? '')"
           />
         </label>
-        <div v-if="categories.length > 0" class="flex min-w-0 flex-col gap-1">
+        <div v-if="showCategory && categories.length > 0" class="flex min-w-0 flex-col gap-1">
           <span class="flex items-baseline justify-between gap-2 text-xs text-[var(--text-muted)]">
             <span>{{ t('Category') }}</span>
             <span v-if="guessedName" data-testid="category-guess" class="truncate text-accent">

@@ -1,5 +1,6 @@
 import { db } from '@/offline/db'
 import { computeFingerprint } from '@/domain/fingerprint'
+import { toBucket } from '@/domain/buckets'
 import type { StatementRow } from './statementParser'
 import type { SplitType } from '@/domain/splitting'
 import { categoriseByKeywords, type Category } from '@/domain/categories'
@@ -231,7 +232,7 @@ export class StatementReviewSession {
         description: row.description,
         amount: Math.abs(row.amount!),
         currency,
-        spentAt: row.date!.toISOString(),
+        spentAt: `${toBucket(row.date!)}T12:00:00.000Z`,
         splitType: row.splitType,
         splits: row.splits,
         fingerprint,

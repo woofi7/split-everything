@@ -44,11 +44,6 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/DuplicatesView.vue'),
   },
   {
-    path: '/groups/:groupId/import/grab',
-    name: 'group-import-grab',
-    component: () => import('@/views/GrabImportView.vue'),
-  },
-  {
     path: '/groups/:groupId/receipt',
     name: 'receipt-expense',
     component: () => import('@/views/ReceiptExpenseView.vue'),
@@ -59,6 +54,7 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/ExpenseView.vue'),
   },
   { path: '/add', name: 'add-expense', component: () => import('@/views/ExpenseFormView.vue') },
+  { path: '/add/other', name: 'add-other', component: () => import('@/views/AddOtherView.vue') },
   {
     path: '/add/payment',
     name: 'add-payment',

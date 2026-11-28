@@ -8,6 +8,7 @@ import MoneyAmount from '@/components/ui/MoneyAmount.vue'
 import { findDuplicates, type DuplicateCluster } from '@/domain/duplicates'
 import { categoryFor } from '@/domain/categories'
 import { formatMoney } from '@/domain/money'
+import { calendarDay } from '@/domain/buckets'
 import { useGroupsStore } from '@/stores/groups'
 import { useExpensesStore } from '@/stores/expenses'
 import { notify, report } from '@/ui/toasts'
@@ -91,7 +92,7 @@ function differences(cluster: DuplicateCluster<LocalExpense>): Set<string> {
 }
 
 const spentOn = (iso: string) =>
-  new Date(iso).toLocaleDateString(intlLocale.value, { day: 'numeric', month: 'short', year: 'numeric' })
+  calendarDay(iso).toLocaleDateString(intlLocale.value, { day: 'numeric', month: 'short', year: 'numeric' })
 
 const payersOf = (expense: LocalExpense) =>
   (expense.payers ?? []).length > 1

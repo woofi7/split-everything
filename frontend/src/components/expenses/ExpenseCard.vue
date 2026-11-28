@@ -10,6 +10,7 @@ import { resolveIcon } from '@/domain/icons'
 import { formatMoney } from '@/domain/money'
 import { countryName } from '@/domain/countries'
 import { highlightSegments } from '@/domain/fuzzySearch'
+import { calendarDay } from '@/domain/buckets'
 import type { Category } from '@/domain/categories'
 import type { LocalExpense } from '@/offline/db'
 
@@ -47,7 +48,7 @@ const paidByLine = computed(() => {
 })
 
 const spentOn = computed(() =>
-  new Date(props.expense.spentAt).toLocaleDateString(intlLocale.value, {
+  calendarDay(props.expense.spentAt).toLocaleDateString(intlLocale.value, {
     day: 'numeric',
     month: 'short',
     ...(props.withYear ? { year: 'numeric' } : {}),

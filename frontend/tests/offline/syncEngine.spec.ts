@@ -761,7 +761,7 @@ describe('offline sync engine', () => {
   })
 
   it('pulls from the cursor it already has', async () => {
-    await db.meta.put({ key: 'full-resync-version', value: '2' })
+    await db.meta.put({ key: 'full-resync-version', value: '3' })
     await setCursor(groupId, 12)
     const api = fakeApi()
     const engine = new SyncEngine(api, () => true)

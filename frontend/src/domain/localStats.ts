@@ -1,4 +1,4 @@
-import { bucketOf, type Granularity } from '@/domain/buckets'
+import { bucketOf, calendarDay, type Granularity } from '@/domain/buckets'
 import { roundMoney } from '@/domain/money'
 
 export interface LocalStatsExpense {
@@ -205,7 +205,7 @@ function spendOverTime(
   const buckets = new Map<string, LocalStatsExpense[]>()
 
   for (const expense of expenses) {
-    const bucket = bucketOf(expense.spentAt, granularity)
+    const bucket = bucketOf(calendarDay(expense.spentAt), granularity)
     const held = buckets.get(bucket)
     if (held) held.push(expense)
     else buckets.set(bucket, [expense])

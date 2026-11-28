@@ -9,7 +9,7 @@ const replace = vi.fn()
 
 vi.mock('vue-router', () => ({
   useRoute: () => ({ params: routeParams, query: {}, fullPath: '/add' }),
-  useRouter: () => ({ push: vi.fn(), replace }),
+  useRouter: () => ({ push: vi.fn(), replace, back: vi.fn(), resolve: () => ({ fullPath: '/somewhere' }) }),
   RouterLink: RouterLinkStub,
 }))
 
@@ -67,11 +67,11 @@ describe('the country field', () => {
 })
 
 describe('the add screen', () => {
-  it('offers to split a receipt item by item', async () => {
+  it('leaves receipt scanning to the Other tab', async () => {
     const { wrapper } = await mountForm()
 
-    const link = wrapper.findComponent('[data-testid="split-receipt"]' as never) as never as { props: (name: string) => unknown }
-    expect(link.props('to')).toEqual({ name: 'receipt-expense', params: { groupId: GROUP_ID } })
+    expect(wrapper.find('[data-testid="split-receipt"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="record-other"]').exists()).toBe(true)
   })
 
   it('only offers to change the group default to an owner or an admin', async () => {

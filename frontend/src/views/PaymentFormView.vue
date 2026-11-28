@@ -4,6 +4,8 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import AppShell from '@/components/layout/AppShell.vue'
 import AddKindSwitch from '@/components/expenses/AddKindSwitch.vue'
+import SettleUpSuggestions from '@/components/groups/SettleUpSuggestions.vue'
+import type { Transfer } from '@/domain/balances'
 import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome'
 import { faRightLeft } from '@fortawesome/free-solid-svg-icons'
 import { useGroupsStore } from '@/stores/groups'
@@ -140,6 +142,13 @@ watch([owed, isSettlement], () => {
   amountInput.value = owed.value > 0 ? owed.value.toFixed(2) : ''
 })
 
+function pickTransfer(transfer: Transfer): void {
+  fromMemberId.value = transfer.fromMemberId
+  toMemberId.value = transfer.toMemberId
+  amountInput.value = transfer.amount.toFixed(2)
+  amountTyped.value = true
+}
+
 function swap(): void {
   const wasFrom = fromMemberId.value
   fromMemberId.value = toMemberId.value
@@ -192,7 +201,7 @@ async function save(): Promise<void> {
         toMemberId: toMemberId.value,
         amount: amount.value,
         targetGroupId: targetGroup.value.id,
-        settledAt: new Date(`${paidOn.value}T12:00:00`),
+        settledAt: new Date(`${paidOn.value}T12:00:00Z`),
         note: note.value.trim() || null,
       })
 
@@ -206,7 +215,7 @@ async function save(): Promise<void> {
       toMemberId: toMemberId.value,
       amount: amount.value,
       currency: currency.value,
-      settledAt: new Date(`${paidOn.value}T12:00:00`),
+      settledAt: new Date(`${paidOn.value}T12:00:00Z`),
       note: note.value.trim() || null,
     })
 
@@ -224,7 +233,14 @@ async function save(): Promise<void> {
     :back-to="{ name: 'dashboard' }"
     back-label="Dashboard"
   >
-    <AddKindSwitch :current="kind" />
+    <AddKindSwitch :current="isSettlement ? 'settlement' : 'other'" />
+    <SettleUpSuggestions
+      v-if="isSettlement && groupId"
+      :group-id="groupId"
+      :currency="currency"
+      :selected="{ from: fromMemberId, to: toMemberId }"
+      @pick="pickTransfer"
+    />
     <form class="flex flex-col gap-3" @submit.prevent="save">
       <template v-for="section in sections" :key="section">
         <template v-if="section === 'details'">

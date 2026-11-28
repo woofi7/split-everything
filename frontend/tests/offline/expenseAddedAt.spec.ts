@@ -46,7 +46,7 @@ function engineWith(entries: ReturnType<typeof entry>[]) {
 describe('when an expense was added', () => {
   beforeEach(async () => {
     await resetDatabase()
-    await db.meta.put({ key: 'full-resync-version', value: '2' })
+    await db.meta.put({ key: 'full-resync-version', value: '3' })
   })
 
   it('takes the time from the server payload, with the country', async () => {

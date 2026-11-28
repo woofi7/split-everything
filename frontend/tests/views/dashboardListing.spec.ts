@@ -7,6 +7,7 @@ import { BOB, GROUP_ID, fakeApi, mountView, settle, testExpense, testGroup, wait
 const nav = vi.hoisted(() => ({
   route: null as unknown as { params: Record<string, string>; query: Record<string, string> },
   stack: [] as Array<Record<string, string>>,
+  leavingFor: '',
 }))
 const replace = vi.fn((to: { query?: Record<string, string> }) => {
   if (to.query) nav.route.query = to.query
@@ -22,7 +23,7 @@ const back = vi.fn(() => {
 
 vi.mock('vue-router', () => ({
   useRoute: () => nav.route,
-  useRouter: () => ({ push, replace, back }),
+  useRouter: () => ({ push, replace, back, currentRoute: { get value() { return { name: nav.leavingFor } } } }),
   RouterLink: RouterLinkStub,
 }))
 
@@ -38,6 +39,7 @@ const order = (wrapper: Awaited<ReturnType<typeof mount>>['wrapper'], selector =
 beforeEach(() => {
   nav.route = reactive({ params: { groupId: GROUP_ID }, query: {} })
   nav.stack = []
+  nav.leavingFor = ''
   window.history.replaceState(null, '')
   replace.mockClear()
   push.mockClear()
@@ -262,5 +264,69 @@ describe('searching the expenses', () => {
 
     await wrapper.find('[data-testid="expense-search"]').setValue('taxi 1')
     expect(wrapper.findAll('[data-testid="search-results"] [data-testid="expense-card"]').length).toBeLessThanOrEqual(50)
+  })
+})
+
+describe('coming back to the list', () => {
+  const long = Array.from({ length: 45 }, (_, index) =>
+    testExpense({ id: `e-${index}`, description: `Expense ${index}`, spentAt: at(today), createdAt: `${today}T${String(index % 24).padStart(2, '0')}:00:00Z` }),
+  )
+
+  const page = (wrapper: Awaited<ReturnType<typeof mount>>['wrapper']) => wrapper.find('[data-app-page]').element as HTMLElement
+
+  beforeEach(() => {
+    const tops = new WeakMap<Element, number>()
+    Object.defineProperty(HTMLElement.prototype, 'scrollTop', {
+      configurable: true,
+      get(this: Element) {
+        return tops.get(this) ?? 0
+      },
+      set(this: Element, value: number) {
+        tops.set(this, value)
+      },
+    })
+  })
+
+  it('returns to where it was after opening, editing or deleting an expense', async () => {
+    for (const destination of ['expense', 'edit-expense']) {
+      const first = await mount(long)
+      await first.wrapper.find('[data-testid="show-more-expenses"]').trigger('click')
+      const shown = first.wrapper.findAll('[data-testid="expense-card"]').length
+      expect(shown).toBeGreaterThan(20)
+
+      page(first.wrapper).scrollTop = 640
+      nav.leavingFor = destination
+      first.wrapper.unmount()
+
+      const again = await mount(long)
+      await settle()
+      expect(again.wrapper.findAll('[data-testid="expense-card"]')).toHaveLength(shown)
+      expect(page(again.wrapper).scrollTop).toBe(640)
+      again.wrapper.unmount()
+    }
+  })
+
+  it('starts at the top when it was left for anything else', async () => {
+    const first = await mount(long)
+    page(first.wrapper).scrollTop = 640
+    nav.leavingFor = 'stats'
+    first.wrapper.unmount()
+
+    const again = await mount(long)
+    await settle()
+    expect(again.wrapper.findAll('[data-testid="expense-card"]')).toHaveLength(20)
+    expect(page(again.wrapper).scrollTop).toBe(0)
+  })
+
+  it('lets a just-added expense win over the old place', async () => {
+    const first = await mount(long)
+    page(first.wrapper).scrollTop = 640
+    nav.leavingFor = 'expense'
+    first.wrapper.unmount()
+
+    nav.route.query = { added: 'e-3' }
+    const again = await mount(long)
+    await settle()
+    expect(page(again.wrapper).scrollTop).not.toBe(640)
   })
 })

@@ -93,30 +93,15 @@ describe('the group screen', () => {
     expect(text).toContain('30.00')
   })
 
-  it('offers a simplified settle-up plan', async () => {
+  it('shows balances without the transfers, which live on the settlement page', async () => {
     const { wrapper } = await mountView(DashboardView, {
       api: api(),
       expenses: [testExpense()],
     })
 
-    expect(textOf(wrapper)).toContain('Settle up in 1 transfer')
-    expect(textOf(wrapper)).toContain('Bob pays Alice')
-  })
-
-  it('switches to the raw who-owes-whom view', async () => {
-    const { wrapper } = await mountView(DashboardView, {
-      api: api(),
-      expenses: [testExpense()],
-    })
-
-    const toggle = wrapper
-      .findAll('button')
-      .find((button) => button.text().includes('Show who owes whom'))
-    await toggle!.trigger('click')
-    await settle(1)
-
-    expect(textOf(wrapper)).toContain('Who owes whom')
-    expect(textOf(wrapper)).toContain('Simplify')
+    expect(textOf(wrapper)).not.toContain('Settle up in 1 transfer')
+    expect(textOf(wrapper)).not.toContain('Bob pays Alice')
+    expect(textOf(wrapper)).not.toContain('Everyone is settled up')
   })
 
   it('says everyone is settled when there is nothing owing', async () => {
@@ -169,27 +154,14 @@ describe('the group screen', () => {
     expect(textOf(wrapper)).toContain('No expenses yet')
   })
 
-  it('opens the settlement form on a suggested transfer', async () => {
+  it('opens the settlement form from the balances', async () => {
     const { wrapper } = await mountView(DashboardView, {
       api: api(),
       expenses: [testExpense()],
     })
 
-    expect(
-      wrapper
-        .findAllComponents(RouterLinkStub)
-        .some((candidate) => JSON.stringify(candidate.props().to).includes('settle')),
-    ).toBe(true)
-
-    const prefilled = wrapper
-      .findAllComponents(RouterLinkStub)
-      .map((candidate) => candidate.props().to as { query?: Record<string, unknown> })
-      .find((to) => to?.query?.from !== undefined)
-
-    expect(prefilled).toEqual({
-      name: 'add-settlement',
-      query: { groupId: GROUP_ID, from: BOB, to: ALICE },
-    })
+    const settle = wrapper.findAllComponents(RouterLinkStub).map((candidate) => candidate.props().to)
+    expect(settle).toContainEqual({ name: 'add-settlement', query: { groupId: GROUP_ID } })
   })
 
   it('leaves past settlements to the activity page', async () => {

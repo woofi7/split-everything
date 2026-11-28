@@ -15,7 +15,6 @@ const SCREENS_WITH_INPUT = new Set([
   'add-payment',
   'add-settlement',
   'receipt-expense',
-  'group-import-grab',
   'import',
   'group-settings',
   'profile-settings',

@@ -1,9 +1,17 @@
 <script lang="ts">
 const lastSearch = { text: '' }
+
+interface ListPlace {
+  scrollTop: number
+  openMonths: string[] | null
+  visibleCount: number
+}
+
+const listPlaces = new Map<string, ListPlace>()
 </script>
 <script setup lang="ts">
 import { t, intlLocale } from '@/i18n'
-import { computed, nextTick, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue'
+import { computed, getCurrentInstance, nextTick, onBeforeUnmount, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AppShell from '@/components/layout/AppShell.vue'
 import GroupMark from '@/components/groups/GroupMark.vue'
@@ -17,7 +25,7 @@ import { faChevronRight, faMagnifyingGlass, faXmark } from '@fortawesome/free-so
 import ExpenseCard from '@/components/expenses/ExpenseCard.vue'
 import { searchExpenses } from '@/domain/expenseSearch'
 import { countryName } from '@/domain/countries'
-import { bucketOf, formatMonthHeading } from '@/domain/buckets'
+import { bucketOf, calendarDay, formatMonthHeading } from '@/domain/buckets'
 import { matchesAnyNamePattern } from '@/domain/namePatterns'
 import { categoryFor } from '@/domain/categories'
 import { summariseMonths } from '@/domain/monthSummary'
@@ -37,6 +45,7 @@ const auth = useAuthStore()
 const expenses = useExpensesStore()
 
 const requestedGroup = typeof route.params.groupId === 'string' ? route.params.groupId : ''
+const arrivedWithNewExpense = typeof route.query.added === 'string' && route.query.added.length > 0
 let hasChosenGroup = false
 
 onMounted(async () => {
@@ -47,6 +56,41 @@ onMounted(async () => {
   hasChosenGroup = true
 
   await loadMainGroup()
+  await returnToListPlace()
+})
+
+const instance = getCurrentInstance()
+const listElement = () =>
+  ((instance?.proxy?.$el as Element | undefined)?.querySelector?.('[data-app-page]') as HTMLElement | null | undefined) ?? null
+
+async function returnToListPlace(): Promise<void> {
+  const place = group.value ? listPlaces.get(group.value.id) : undefined
+  if (!place || arrivedWithNewExpense) return
+
+  openMonths.value = place.openMonths ? new Set(place.openMonths) : null
+  visibleCount.value = Math.max(visibleCount.value, place.visibleCount)
+
+  await nextTick()
+  const element = listElement()
+  if (element) element.scrollTop = place.scrollTop
+}
+
+const ROUTES_THAT_COME_BACK = new Set(['expense', 'edit-expense'])
+
+onBeforeUnmount(() => {
+  if (!group.value) return
+
+  const goingTo = String(router.currentRoute?.value?.name ?? '')
+  if (!ROUTES_THAT_COME_BACK.has(goingTo)) {
+    listPlaces.delete(group.value.id)
+    return
+  }
+
+  listPlaces.set(group.value.id, {
+    scrollTop: listElement()?.scrollTop ?? 0,
+    openMonths: openMonths.value ? [...openMonths.value] : null,
+    visibleCount: visibleCount.value,
+  })
 })
 
 async function loadMainGroup(): Promise<void> {
@@ -120,7 +164,7 @@ const searchResults = computed(() =>
         countryName: (expense) =>
           expense.countryCode ? countryName(expense.countryCode, intlLocale.value) : null,
         dateLabel: (expense) =>
-          new Date(expense.spentAt).toLocaleDateString(intlLocale.value, { day: 'numeric', month: 'long', year: 'numeric' }),
+          calendarDay(expense.spentAt).toLocaleDateString(intlLocale.value, { day: 'numeric', month: 'long', year: 'numeric' }),
       })
     : [],
 )
@@ -132,7 +176,7 @@ watch(searchQuery, () => {
 })
 
 const thisYear = new Date().getFullYear()
-const isOtherYear = (expense: LocalExpense) => new Date(expense.spentAt).getFullYear() !== thisYear
+const isOtherYear = (expense: LocalExpense) => calendarDay(expense.spentAt).getFullYear() !== thisYear
 
 const colours = computed(() =>
   group.value ? groups.colorsOf(group.value.id) : {},
@@ -160,7 +204,7 @@ const expenseMonths = computed<ExpenseMonth[]>(() => {
   const byMonth = new Map<string, LocalExpense[]>()
 
   for (const expense of listedExpenses.value) {
-    const key = bucketOf(expense.spentAt, 'month')
+    const key = bucketOf(calendarDay(expense.spentAt), 'month')
     const found = byMonth.get(key)
     if (found) found.push(expense)
     else byMonth.set(key, [expense])
@@ -428,7 +472,7 @@ const currentMonthLeftOut = computed(
 const recaps = computed(() => {
   const summaries = summariseMonths(
     groupExpenses.value.map((expense) => ({
-      key: bucketOf(expense.spentAt, 'month'),
+      key: bucketOf(calendarDay(expense.spentAt), 'month'),
       amountInBaseCurrency: expense.amountInBaseCurrency,
       description: expense.description,
       payers:
@@ -449,14 +493,7 @@ const recaps = computed(() => {
   return new Map(summaries.map((summary) => [summary.key, summary]))
 })
 
-const showSimplified = ref(true)
-
-const plan = computed(() => {
-  if (!group.value) return []
-  return showSimplified.value
-    ? expenses.settleUpPlan(group.value.id)
-    : expenses.rawDebts(group.value.id)
-})
+const isSettledUp = computed(() => (group.value ? expenses.settleUpPlan(group.value.id).length === 0 : true))
 
 const categoryOf = (expense: LocalExpense) =>
   categoryFor(expense.categoryKey, group.value ? groups.categoriesOf(group.value.id) : [])
@@ -548,59 +585,8 @@ async function refresh(): Promise<void> {
                 <MoneyAmount :amount="member.net" :currency="currency" signed size="sm" />
               </li>
             </ul>
-            <p v-if="plan.length === 0" class="mt-3 text-sm text-[var(--text-muted)]">{{ t('Everyone is settled up.') }}
+            <p v-if="isSettledUp" class="mt-3 text-sm text-[var(--text-muted)]">{{ t('Everyone is settled up.') }}
             </p>
-            <div v-else class="mt-4 border-t pt-3" style="border-color: var(--border)">
-              <div class="flex items-center justify-between gap-2">
-                <h3 class="min-w-0 text-sm font-medium text-[var(--text-muted)]">
-                  {{ showSimplified
-                    ? plan.length === 1
-                      ? t('Settle up in 1 transfer')
-                      : t('Settle up in {count} transfers', { count: plan.length })
-                    : t('Who owes whom') }}
-                </h3>
-                <button
-                  type="button"
-                  data-testid="toggle-simplify"
-                  class="btn btn-press btn-quiet min-h-0 shrink-0 px-2 py-1 text-xs text-accent"
-                  @click="showSimplified = !showSimplified"
-                >
-                  {{ showSimplified ? t('Show who owes whom') : t('Simplify') }}
-                </button>
-              </div>
-              <ul class="mt-2 flex flex-col gap-2 text-sm">
-                <li
-                  v-for="transfer in plan"
-                  :key="`${transfer.fromMemberId}-${transfer.toMemberId}`"
-                  class="flex items-center justify-between gap-2"
-                >
-                  <span class="flex min-w-0 items-center gap-2 truncate">
-                    <span
-                      class="h-2 w-2 shrink-0 rounded-full"
-                      :style="{ backgroundColor: colourOf(transfer.fromMemberId) }"
-                      aria-hidden="true"
-                    />
-                    <span class="truncate">
-                      {{ memberName(transfer.fromMemberId) }} pays
-                      {{ memberName(transfer.toMemberId) }}
-                    </span>
-                  </span>
-                  <RouterLink
-                    :to="{
-                      name: 'add-settlement',
-                      query: {
-                        groupId: group.id,
-                        from: transfer.fromMemberId,
-                        to: transfer.toMemberId,
-                      },
-                    }"
-                    class="btn btn-press btn-secondary min-h-0 shrink-0 px-2 py-1 text-xs"
-                  >
-                    {{ formatMoney(transfer.amount, currency) }}
-                  </RouterLink>
-                </li>
-              </ul>
-            </div>
           </section>
         </aside>
         <section class="lg:col-start-1 lg:row-start-1">

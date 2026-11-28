@@ -72,6 +72,29 @@ describe('the expense page', () => {
 })
 
 describe('optional fields in the group settings', () => {
+  it('lists country and category by name only', async () => {
+    const { wrapper } = await mountView(GroupSettingsView, { api: fakeApi({ '/groups': () => testGroup() }) })
+    await settle()
+
+    const section = wrapper.find('[data-testid="optional-fields"]')
+    expect(section.findAll('label').map((label) => label.text())).toEqual(['Country', 'Category'])
+    expect(section.findAll('input[type="checkbox"]').every((box) => !(box.element as HTMLInputElement).checked)).toBe(true)
+  })
+
+  it('turns the category on with the other settings', async () => {
+    const client = fakeApi({ '/groups': () => testGroup() })
+    const { wrapper } = await mountView(GroupSettingsView, { api: client })
+    await settle()
+
+    await wrapper.find('[data-testid="optional-field-category"]').setValue(true)
+    await settle(1)
+    await wrapper.find('[data-testid="save-settings"]').trigger('click')
+
+    await vi.waitFor(() =>
+      expect(client.patch).toHaveBeenCalledWith(`/groups/${GROUP_ID}`, expect.objectContaining({ optionalFields: ['category'] })),
+    )
+  })
+
   it('turns the country on for the group with the other settings', async () => {
     const client = fakeApi({ '/groups': () => testGroup() })
     const { wrapper } = await mountView(GroupSettingsView, { api: client })
@@ -112,11 +135,12 @@ describe('optional fields in the group settings', () => {
     expect(wrapper.find('[data-testid="optional-field-country"]').attributes('disabled')).toBeDefined()
   })
 
-  it('links to the duplicate finder and the Grab import', async () => {
+  it('links to the duplicate finder', async () => {
     const { wrapper } = await mountView(GroupSettingsView, { api: fakeApi({ '/groups': () => testGroup() }) })
 
     const targets = wrapper.findAllComponents(RouterLinkStub).map((link) => (link.props('to') as { name?: string }).name)
-    expect(targets).toEqual(expect.arrayContaining(['group-duplicates', 'group-import-grab']))
+    expect(targets).toContain('group-duplicates')
+    expect(targets).not.toContain('group-import-grab')
   })
 })
 

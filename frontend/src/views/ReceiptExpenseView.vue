@@ -5,6 +5,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome'
 import { faCamera, faPlus, faTrash } from '@fortawesome/free-solid-svg-icons'
 import AppShell from '@/components/layout/AppShell.vue'
+import AddKindSwitch from '@/components/expenses/AddKindSwitch.vue'
 import SearchSelect from '@/components/ui/SearchSelect.vue'
 import MoneyAmount from '@/components/ui/MoneyAmount.vue'
 import CategoryPicker from '@/components/expenses/CategoryPicker.vue'
@@ -24,7 +25,7 @@ import { lastExpensePayer, rememberExpensePayer } from '@/domain/lastExpensePaye
 import { today } from '@/domain/lastExpenseDate'
 import { roundMoney } from '@/domain/money'
 import { memberColor } from '@/domain/memberColors'
-import { bucketOf } from '@/domain/buckets'
+import { bucketOf, calendarDay } from '@/domain/buckets'
 import { newId } from '@/domain/ids'
 import { notify, report } from '@/ui/toasts'
 
@@ -47,6 +48,7 @@ const members = computed(() => (group.value?.members ?? []).filter((member) => m
 const categories = computed(() => groups.categoriesOf(groupId.value))
 const baseCurrency = computed(() => group.value?.baseCurrency ?? 'CAD')
 const showCountry = computed(() => (group.value?.optionalFields ?? []).includes('country'))
+const showCategory = computed(() => (group.value?.optionalFields ?? []).includes('category'))
 const colours = computed(() => groups.colorsOf(groupId.value))
 
 onMounted(async () => {
@@ -255,7 +257,7 @@ async function save(): Promise<void> {
       items: lines,
       receiptId,
       notes: extraNotes.length > 0 ? extraNotes.join('\n') : null,
-      categoryKey: categoryKey.value,
+      categoryKey: showCategory.value ? categoryKey.value : null,
       countryCode: showCountry.value ? countryCode.value : null,
     })
 
@@ -265,7 +267,7 @@ async function save(): Promise<void> {
     await router.replace({
       name: 'group',
       params: { groupId: group.value.id },
-      query: { month: bucketOf(new Date(`${spentAt.value}T12:00:00Z`), 'month'), added: added.id },
+      query: { month: bucketOf(calendarDay(spentAt.value), 'month'), added: added.id },
     })
   } catch (caught) {
     report(caught, t('Could not save the expense.'))
@@ -278,9 +280,10 @@ async function save(): Promise<void> {
   <AppShell
     :title="t('Split a receipt')"
     :subtitle="group?.name"
-    :back-to="{ name: 'add-expense', query: { groupId } }"
-    :back-label="t('Expense')"
+    :back-to="{ name: 'add-other', query: { groupId } }"
+    :back-label="t('Other')"
   >
+    <AddKindSwitch current="other" />
     <section class="surface-card mb-4 flex flex-col gap-3 p-4">
       <p class="text-xs text-[var(--text-muted)]">{{ t('Take a photo of the receipt. It is read on this phone, then you say who had what. Tax and tip are shared in proportion to what each person had.') }}
       </p>
@@ -346,7 +349,7 @@ async function save(): Promise<void> {
             testid="receipt-paid-by"
           />
         </label>
-        <div v-if="categories.length > 0" class="flex flex-col gap-1">
+        <div v-if="showCategory && categories.length > 0" class="flex flex-col gap-1">
           <span class="text-xs text-[var(--text-muted)]">{{ t('Category') }}</span>
           <CategoryPicker :model-value="categoryKey" :categories="categories" @update:model-value="categoryKey = $event || null" />
         </div>

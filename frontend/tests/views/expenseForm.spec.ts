@@ -21,9 +21,11 @@ const replace = vi.fn()
 
 let routeParams: Record<string, string> = {}
 
+const routerBack = vi.hoisted(() => vi.fn())
+
 vi.mock('vue-router', () => ({
   useRoute: () => ({ params: routeParams, query: {}, fullPath: '/add' }),
-  useRouter: () => ({ push, replace }),
+  useRouter: () => ({ push, replace, back: routerBack, resolve: (to: { params?: Record<string, string> }) => ({ fullPath: `/groups/${to.params?.groupId}/expenses/${to.params?.expenseId}` }) }),
   RouterLink: RouterLinkStub,
 }))
 
@@ -561,6 +563,19 @@ describe('ExpenseFormView editing an expense', () => {
       name: 'expense',
       params: { groupId, expenseId: 'expense-1' },
     })
+  })
+
+  it('steps back to the expense it was opened from, so the next back reaches the list', async () => {
+    window.history.replaceState({ back: `/groups/${groupId}/expenses/expense-1` }, '')
+    routerBack.mockClear()
+    const { wrapper } = await mountEdit()
+
+    await wrapper.find('input[placeholder="Groceries"]').setValue('Groceries at IGA')
+    await wrapper.find('form').trigger('submit')
+    await waitFor(() => routerBack.mock.calls.length > 0)
+
+    expect(replace).not.toHaveBeenCalled()
+    window.history.replaceState(null, '')
   })
 
   it('bumps the revision, so the change is on the record', async () => {
