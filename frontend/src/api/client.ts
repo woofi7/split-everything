@@ -1,3 +1,5 @@
+import { SERVER_VERSION_HEADER, noticeServerVersion } from '@/api/serverVersion'
+
 export interface ApiClientOptions {
   baseUrl: string
   getAccessToken: () => string | null
@@ -6,7 +8,6 @@ export interface ApiClientOptions {
   onUnauthorized: () => void
   timeoutMs?: number
 }
-
 export const DEFAULT_TIMEOUT_MS = 20_000
 
 export const UPLOAD_TIMEOUT_MS = 120_000
@@ -149,13 +150,15 @@ export class ApiClient {
     }, budget)
 
     try {
-      return await fetch(this.buildUrl(path, init.query), {
+      const response = await fetch(this.buildUrl(path, init.query), {
         method,
         headers,
         body,
         credentials: 'include',
         signal: controller.signal,
       })
+      noticeServerVersion(response.headers?.get(SERVER_VERSION_HEADER))
+      return response
     } catch (error) {
       if (timedOut) {
         throw new ApiError(

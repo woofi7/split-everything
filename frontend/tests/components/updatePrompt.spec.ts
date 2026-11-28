@@ -3,6 +3,7 @@ import { flushPromises, mount } from '@vue/test-utils'
 import UpdatePrompt from '@/components/ui/UpdatePrompt.vue'
 import { router } from '@/router'
 import { pwa, resetPwa } from '../support/pwaRegister'
+import { noticeServerVersion, resetServerVersionCheck } from '@/api/serverVersion'
 
 const mountPrompt = async () => {
   const wrapper = mount(UpdatePrompt, { global: { stubs: { teleport: true } } })
@@ -28,8 +29,9 @@ beforeEach(() => {
 
 afterEach(() => {
   resetPwa()
+  resetServerVersionCheck()
   vi.restoreAllMocks()
-  vi.useRealTimers()
+  vi.unstubAllEnvs()
 })
 
 async function newVersion(wrapper: Awaited<ReturnType<typeof mountPrompt>>) {
@@ -87,37 +89,22 @@ describe('UpdatePrompt', () => {
     expect(pwa.applied).toBe(true)
   })
 
-  it('looks for a new version every few minutes, when the app comes back, and when the network does', async () => {
-    vi.useFakeTimers()
+  it('looks for the new version when a server response says it runs another one', async () => {
+    vi.stubEnv('VITE_APP_VERSION', 'v0.12.1')
     const registration = { update: vi.fn(async () => {}) }
     const wrapper = await mountPrompt()
-    pwa.options?.onRegisteredSW?.('/service-worker.js', registration as never)
-
-    vi.advanceTimersByTime(5 * 60 * 1000)
-    expect(registration.update).toHaveBeenCalledTimes(1)
-
-    document.dispatchEvent(new Event('visibilitychange'))
-    expect(registration.update).toHaveBeenCalledTimes(2)
-
-    window.dispatchEvent(new Event('online'))
-    expect(registration.update).toHaveBeenCalledTimes(3)
-
-    wrapper.unmount()
-    vi.advanceTimersByTime(10 * 60 * 1000)
-    window.dispatchEvent(new Event('online'))
-    expect(registration.update).toHaveBeenCalledTimes(3)
-  })
-
-  it('does not look while offline, and copes without a registration', async () => {
-    const registration = { update: vi.fn(async () => {}) }
-    await mountPrompt()
     pwa.options?.onRegisteredSW?.('/service-worker.js', undefined)
     pwa.options?.onRegisteredSW?.('/service-worker.js', registration as never)
 
-    vi.spyOn(navigator, 'onLine', 'get').mockReturnValue(false)
-    window.dispatchEvent(new Event('online'))
-
+    noticeServerVersion('v0.12.1', 1_000_000)
     expect(registration.update).not.toHaveBeenCalled()
+
+    noticeServerVersion('v0.12.2', 1_000_000)
+    expect(registration.update).toHaveBeenCalledTimes(1)
+
+    wrapper.unmount()
+    noticeServerVersion('v0.12.3', 2_000_000)
+    expect(registration.update).toHaveBeenCalledTimes(1)
   })
 
   it('mentions being ready to work offline, once', async () => {

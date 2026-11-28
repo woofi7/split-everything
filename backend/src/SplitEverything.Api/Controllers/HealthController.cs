@@ -14,7 +14,7 @@ public sealed class HealthController(AppDbContext db) : ControllerBase
     public IActionResult Live() => Ok(new
     {
         status = "ok",
-        version = Environment.GetEnvironmentVariable("APP_VERSION") ?? "dev"
+        version = SplitEverything.Api.Infrastructure.AppVersionHeader.Current
     });
 
     [HttpGet("ready")]

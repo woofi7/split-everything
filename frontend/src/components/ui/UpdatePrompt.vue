@@ -2,8 +2,7 @@
 import { t } from '@/i18n'
 import { onMounted, onUnmounted, ref } from 'vue'
 import { router } from '@/router'
-
-const CHECK_EVERY_MS = 5 * 60 * 1000
+import { onServerVersionChanged } from '@/api/serverVersion'
 
 const SCREENS_WITH_INPUT = new Set([
   'add-expense',
@@ -30,23 +29,8 @@ function applyWhenIdle(): void {
   if (ready.value && !isBusy()) void update()
 }
 
-function watchForUpdates(registration: { update: () => Promise<unknown> }): void {
-  const check = () => {
-    if (navigator.onLine !== false) void registration.update().catch(() => {})
-  }
-  const onVisible = () => {
-    if (document.visibilityState === 'visible') check()
-  }
-
-  const timer = window.setInterval(check, CHECK_EVERY_MS)
-  document.addEventListener('visibilitychange', onVisible)
-  window.addEventListener('online', check)
-
-  cleanups.push(() => {
-    window.clearInterval(timer)
-    document.removeEventListener('visibilitychange', onVisible)
-    window.removeEventListener('online', check)
-  })
+function lookForTheNewVersion(registration: { update: () => Promise<unknown> }): void {
+  cleanups.push(onServerVersionChanged(() => void registration.update().catch(() => {})))
 }
 
 onMounted(async () => {
@@ -68,7 +52,7 @@ onMounted(async () => {
         }, 4000)
       },
       onRegisteredSW: (_url, registration) => {
-        if (registration) watchForUpdates(registration)
+        if (registration) lookForTheNewVersion(registration)
       },
     })
   } catch {

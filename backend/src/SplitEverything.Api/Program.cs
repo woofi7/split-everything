@@ -119,7 +119,8 @@ builder.Services.AddCors(options => options.AddDefaultPolicy(policy => policy
     .WithOrigins(corsOrigins.Distinct().ToArray())
     .AllowAnyHeader()
     .AllowAnyMethod()
-    .AllowCredentials()));
+    .AllowCredentials()
+    .WithExposedHeaders(AppVersionHeader.Name)));
 
 builder.Services.AddRateLimiter(options =>
 {
@@ -169,6 +170,7 @@ builder.Services.Configure<ForwardedHeadersOptions>(options =>
 var app = builder.Build();
 
 app.UseForwardedHeaders();
+app.UseAppVersionHeader();
 app.UseSerilogRequestLogging();
 app.UseExceptionHandler();
 
