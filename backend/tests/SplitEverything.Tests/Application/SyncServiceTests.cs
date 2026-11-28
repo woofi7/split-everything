@@ -617,6 +617,21 @@ public class SyncServiceTests(PostgresFixture fixture) : ServiceTestBase(fixture
     }
 
     [Fact]
+    public async Task A_new_device_acknowledging_from_several_requests_at_once_is_registered_once()
+    {
+        var (userId, group, _, _) = await SetupAsync();
+        const string fresh = "device-fresh";
+
+        await Task.WhenAll(Enumerable.Range(1, 6).Select(cursor =>
+            new SyncService(NewContext(), Writer, Broadcaster, Clock, Activity, Currency, Logger<SyncService>())
+                .AcknowledgeAsync(userId, fresh, new Dictionary<Guid, long> { [group.Id] = cursor })));
+
+        var devices = await NewContext().Devices.Where(d => d.Id == fresh).ToListAsync();
+        devices.ShouldHaveSingleItem().UserId.ShouldBe(userId);
+        devices[0].LastAckedServerSeq.ShouldBe(6);
+    }
+
+    [Fact]
     public async Task A_push_without_a_device_id_is_refused()
     {
         var (userId, group, _, _) = await SetupAsync();

@@ -259,23 +259,21 @@ public sealed class SyncService(
         if (string.IsNullOrWhiteSpace(deviceId))
             throw new ValidationException("A device id is required.");
 
-        var device = await db.Devices.FirstOrDefaultAsync(d => d.Id == deviceId, ct);
-        if (device is null)
-        {
-            device = new Device { Id = deviceId, UserId = userId, CreatedAt = clock.UtcNow };
-            db.Devices.Add(device);
-        }
-        else if (device.UserId != userId)
-        {
-            throw new ForbiddenException("This device belongs to another account.");
-        }
+        var now = clock.UtcNow;
+        await db.Database.ExecuteSqlInterpolatedAsync($@"
+            INSERT INTO devices (id, user_id, platform, last_acked_server_seq, created_at, last_synced_at)
+            VALUES ({deviceId}, {userId}, 'web', 0, {now}, {now})
+            ON CONFLICT (id) DO NOTHING", ct);
+
+        var owner = await db.Devices.Where(d => d.Id == deviceId).Select(d => d.UserId).FirstAsync(ct);
+        if (owner != userId) throw new ForbiddenException("This device belongs to another account.");
 
         var highest = groupCursors.Count == 0 ? 0L : groupCursors.Values.Max();
-        if (highest > device.LastAckedServerSeq) device.LastAckedServerSeq = highest;
-        device.LastSyncedAt = clock.UtcNow;
-
-        await db.SaveChangesAsync(ct);
-        db.ChangeTracker.Clear();
+        await db.Devices
+            .Where(d => d.Id == deviceId)
+            .ExecuteUpdateAsync(set => set
+                .SetProperty(d => d.LastAckedServerSeq, d => d.LastAckedServerSeq < highest ? highest : d.LastAckedServerSeq)
+                .SetProperty(d => d.LastSyncedAt, now), ct);
     }
 
     private enum OutcomeKind { Accepted, AlreadyApplied, Conflict, Rejected }
