@@ -1,19 +1,65 @@
 <script setup lang="ts">
 import { t } from '@/i18n'
-import { onMounted, ref } from 'vue'
+import { onMounted, onUnmounted, ref } from 'vue'
+import { router } from '@/router'
 
-const waiting = ref(false)
+const CHECK_EVERY_MS = 5 * 60 * 1000
+
+const SCREENS_WITH_INPUT = new Set([
+  'add-expense',
+  'edit-expense',
+  'add-payment',
+  'add-settlement',
+  'receipt-expense',
+  'group-import-grab',
+  'import',
+  'group-settings',
+  'profile-settings',
+])
+
+const ready = ref(false)
+const dismissed = ref(false)
 const offlineReady = ref(false)
 let apply: ((reload?: boolean) => Promise<void>) | null = null
+let applying = false
+const cleanups: Array<() => void> = []
+
+const isBusy = () => SCREENS_WITH_INPUT.has(String(router.currentRoute.value.name ?? ''))
+
+function applyWhenIdle(): void {
+  if (ready.value && !isBusy()) void update()
+}
+
+function watchForUpdates(registration: { update: () => Promise<unknown> }): void {
+  const check = () => {
+    if (navigator.onLine !== false) void registration.update().catch(() => {})
+  }
+  const onVisible = () => {
+    if (document.visibilityState === 'visible') check()
+  }
+
+  const timer = window.setInterval(check, CHECK_EVERY_MS)
+  document.addEventListener('visibilitychange', onVisible)
+  window.addEventListener('online', check)
+
+  cleanups.push(() => {
+    window.clearInterval(timer)
+    document.removeEventListener('visibilitychange', onVisible)
+    window.removeEventListener('online', check)
+  })
+}
 
 onMounted(async () => {
+  cleanups.push(router.afterEach(() => applyWhenIdle()))
+
   try {
     const { registerSW } = await import('virtual:pwa-register')
 
     apply = registerSW({
       immediate: true,
       onNeedRefresh: () => {
-        waiting.value = true
+        ready.value = true
+        applyWhenIdle()
       },
       onOfflineReady: () => {
         offlineReady.value = true
@@ -21,20 +67,29 @@ onMounted(async () => {
           offlineReady.value = false
         }, 4000)
       },
+      onRegisteredSW: (_url, registration) => {
+        if (registration) watchForUpdates(registration)
+      },
     })
   } catch {
   }
 })
 
+onUnmounted(() => {
+  for (const cleanup of cleanups.splice(0)) cleanup()
+})
+
 async function update(): Promise<void> {
-  waiting.value = false
+  if (applying) return
+  applying = true
+  ready.value = false
   await apply?.(true)
 }
 </script>
 <template>
   <Teleport to="body">
     <div
-      v-if="waiting"
+      v-if="ready && !dismissed"
       data-testid="update-prompt"
       class="pointer-events-auto fixed inset-x-0 z-40 mx-auto flex max-w-md items-center gap-3 rounded-xl border p-3 text-sm shadow-lg"
       style="
@@ -46,12 +101,12 @@ async function update(): Promise<void> {
       "
       role="status"
     >
-      <span class="min-w-0 flex-1">{{ t('A new version is ready.') }}</span>
+      <span class="min-w-0 flex-1">{{ t('A new version is ready. It loads when you leave this screen.') }}</span>
       <button
         type="button"
         data-testid="dismiss-update"
         class="btn btn-press btn-quiet min-h-0 shrink-0 px-2 py-1 text-xs"
-        @click="waiting = false"
+        @click="dismissed = true"
       >{{ t('Later') }}
       </button>
       <button

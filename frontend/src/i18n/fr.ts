@@ -618,4 +618,5 @@ export const fr: Record<string, string> = {
   'Save the expense': 'Enregistrer la dépense',
   'By country': 'Par pays',
   '1 comment': '1 commentaire',
+  'A new version is ready. It loads when you leave this screen.': 'Une nouvelle version est prête. Elle se charge quand vous quittez cet écran.',
 }

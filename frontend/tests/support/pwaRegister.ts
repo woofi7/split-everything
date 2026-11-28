@@ -2,6 +2,7 @@ export interface RegisterOptions {
   immediate?: boolean
   onNeedRefresh?: () => void
   onOfflineReady?: () => void
+  onRegisteredSW?: (url: string, registration: ServiceWorkerRegistration | undefined) => void
 }
 
 export const pwa: {
