@@ -14,7 +14,10 @@ vi.mock('vue-router', () => ({
   RouterView: { template: '<div />' },
 }))
 
-vi.mock('@/router', () => ({ isNavigating: { value: false }, router: {} }))
+vi.mock('@/router', () => ({
+  isNavigating: { value: false },
+  router: { afterEach: () => () => {}, currentRoute: { value: { name: 'dashboard' } } },
+}))
 
 describe('the colour the app wears', () => {
   beforeEach(async () => {

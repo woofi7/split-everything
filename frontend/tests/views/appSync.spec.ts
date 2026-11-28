@@ -12,7 +12,10 @@ vi.mock('vue-router', () => ({
   RouterView: { template: '<div />' },
 }))
 
-vi.mock('@/router', () => ({ isNavigating: { value: false }, router: {} }))
+vi.mock('@/router', () => ({
+  isNavigating: { value: false },
+  router: { afterEach: () => () => {}, currentRoute: { value: { name: 'dashboard' } } },
+}))
 
 describe('syncing around the sign-in page', () => {
   beforeEach(async () => {
