@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import App from '@/App.vue'
@@ -18,6 +18,13 @@ vi.mock('@/router', () => ({
 }))
 
 describe('syncing around the sign-in page', () => {
+  const mounted: Array<{ unmount: () => void }> = []
+
+  afterEach(async () => {
+    for (const wrapper of mounted.splice(0)) wrapper.unmount()
+    await settle()
+  })
+
   beforeEach(async () => {
     setActivePinia(createPinia())
     localStorage.clear()
@@ -32,7 +39,9 @@ describe('syncing around the sign-in page', () => {
     const sync = fakeSyncApi()
     useExpensesStore().attachSync(new SyncEngine(sync, () => true))
 
-    return { wrapper: mount(App), api, sync }
+    const wrapper = mount(App)
+    mounted.push(wrapper)
+    return { wrapper, api, sync }
   }
 
   it('sends nothing when the tab becomes visible with nobody signed in', async () => {

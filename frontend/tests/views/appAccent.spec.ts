@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { mount } from '@vue/test-utils'
 import { createPinia, setActivePinia } from 'pinia'
 import App from '@/App.vue'
@@ -20,6 +20,13 @@ vi.mock('@/router', () => ({
 }))
 
 describe('the colour the app wears', () => {
+  const mounted: Array<{ unmount: () => void }> = []
+
+  afterEach(async () => {
+    for (const wrapper of mounted.splice(0)) wrapper.unmount()
+    await settle()
+  })
+
   beforeEach(async () => {
     setActivePinia(createPinia())
     localStorage.clear()
@@ -46,6 +53,7 @@ describe('the colour the app wears', () => {
     useExpensesStore().attachSync(new SyncEngine(fakeSyncApi() as never, () => true))
 
     const wrapper = mount(App)
+    mounted.push(wrapper)
     await settle()
 
     return { wrapper, store }
