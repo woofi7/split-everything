@@ -2,9 +2,7 @@ using System.Net;
 using System.Net.Http.Json;
 using Shouldly;
 using SplitEverything.Application.Contracts.Groups;
-using SplitEverything.Application.Contracts.Import;
 using SplitEverything.Domain.Common;
-using SplitEverything.Tests.Infrastructure;
 using SplitEverything.Tests.Support;
 
 namespace SplitEverything.Tests.Api;
@@ -17,35 +15,6 @@ public class CleanupEndpointTests(PostgresFixture fixture) : ApiTestBase(fixture
             new CreateGroupRequest("Trip", "CAD", null, null, null, []), Json);
         response.EnsureSuccessStatusCode();
         return (await response.Content.ReadFromJsonAsync<GroupDto>(Json))!;
-    }
-
-    [Fact]
-    public async Task A_grab_statement_is_read_over_http()
-    {
-        await SignInAsync();
-
-        using var content = new MultipartFormDataContent();
-        var pdf = new ByteArrayContent(GrabStatementReaderTests.Statement().ToArray());
-        pdf.Headers.ContentType = new System.Net.Http.Headers.MediaTypeHeaderValue("application/pdf");
-        content.Add(pdf, "file", "statement.pdf");
-
-        var response = await Client.PostAsync("/api/import/grab/read", content);
-
-        response.EnsureSuccessStatusCode();
-        var statement = await response.Content.ReadFromJsonAsync<GrabStatementDto>(Json);
-        statement!.Rides.Count.ShouldBe(4);
-        statement.Rides[0].BookingCode.ShouldBe("A-A4GOV2WGWLP4AV");
-    }
-
-    [Fact]
-    public async Task An_empty_grab_upload_is_a_400()
-    {
-        await SignInAsync();
-
-        using var content = new MultipartFormDataContent();
-        content.Add(new ByteArrayContent([]), "file", "empty.pdf");
-
-        (await Client.PostAsync("/api/import/grab/read", content)).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
 
     [Fact]

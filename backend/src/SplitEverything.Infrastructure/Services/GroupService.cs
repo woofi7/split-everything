@@ -130,7 +130,7 @@ public sealed class GroupService(
             ReadStringList(group.DismissedDuplicatesJson));
     }
 
-    public static readonly IReadOnlySet<string> KnownOptionalFields = new HashSet<string> { "country" };
+    public static readonly IReadOnlySet<string> KnownOptionalFields = new HashSet<string> { "country", "category" };
 
     private static IReadOnlyList<string>? ReadStringList(string? json)
     {

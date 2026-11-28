@@ -188,7 +188,7 @@ public sealed class RecurringExpenseService(
             AmountInBaseCurrency = conversion.Amount,
             ExchangeRate = conversion.Rate,
             ExchangeRateAsOf = conversion.RateAsOf,
-            SpentAt = occurredAt,
+            SpentAt = CalendarDay.Of(occurredAt),
             SplitType = rule.SplitType,
             RecurringExpenseId = rule.Id,
             OriginLineageId = group.LineageId,

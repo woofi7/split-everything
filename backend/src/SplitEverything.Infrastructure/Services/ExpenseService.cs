@@ -59,7 +59,7 @@ public sealed class ExpenseService(
             AmountInBaseCurrency = conversion.Amount,
             ExchangeRate = conversion.Rate,
             ExchangeRateAsOf = conversion.RateAsOf,
-            SpentAt = request.SpentAt,
+            SpentAt = CalendarDay.Of(request.SpentAt),
             SplitType = request.SplitType,
             ReceiptId = request.ReceiptId,
             Notes = request.Notes?.Trim(),
@@ -212,8 +212,9 @@ public sealed class ExpenseService(
             expense.Currency = next;
         }
 
-        if (request.SpentAt is { } spentAt)
+        if (request.SpentAt is { } requestedDay)
         {
+            var spentAt = CalendarDay.Of(requestedDay);
             if (spentAt != expense.SpentAt) changes.Add("date");
             expense.SpentAt = spentAt;
         }

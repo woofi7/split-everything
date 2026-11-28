@@ -12,8 +12,6 @@ public interface IImportService
 
     Task<ImportCommitResult> CommitStatementAsync(Guid userId, StatementCommitRequest request, CancellationToken ct = default);
 
-    GrabStatementDto ReadGrabStatement(Stream pdf);
-
     Task<DuplicateCheckResult> CheckDuplicatesAsync(Guid userId, DuplicateCheckRequest request, CancellationToken ct = default);
 
     Task<SplitSuggestionResult> GetSplitSuggestionsAsync(Guid userId, SplitSuggestionRequest request, CancellationToken ct = default);

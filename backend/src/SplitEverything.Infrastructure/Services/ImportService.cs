@@ -308,7 +308,7 @@ public sealed class ImportService(
                 AmountInBaseCurrency = conversion.Amount,
                 ExchangeRate = conversion.Rate,
                 ExchangeRateAsOf = conversion.RateAsOf,
-                SpentAt = row.SpentAt!.Value,
+                SpentAt = CalendarDay.Of(row.SpentAt!.Value),
                 SplitType = SplitType.Equal,
                 OriginLineageId = group.LineageId,
                 ImportFingerprint = row.Fingerprint,
@@ -474,7 +474,7 @@ public sealed class ImportService(
                 AmountInBaseCurrency = conversion.Amount,
                 ExchangeRate = conversion.Rate,
                 ExchangeRateAsOf = conversion.RateAsOf,
-                SpentAt = row.SpentAt,
+                SpentAt = CalendarDay.Of(row.SpentAt),
                 SplitType = row.SplitType,
                 Notes = row.Notes,
                 CategoryKey = ExpenseService.CleanCategoryKey(row.CategoryKey),
@@ -483,7 +483,7 @@ public sealed class ImportService(
                 ImportFingerprint = row.Fingerprint,
                 ImportBatchId = batch.Id,
                 Revision = 1,
-                CreatedAt = row.OccurredAt is { } occurred && occurred <= clock.UtcNow ? occurred.ToUniversalTime() : clock.UtcNow,
+                CreatedAt = clock.UtcNow,
                 UpdatedAt = clock.UtcNow
             };
             db.Expenses.Add(expense);
@@ -527,8 +527,6 @@ public sealed class ImportService(
 
         return new ImportCommitResult(batch.Id, groupIds[0], created, 0, skipped, [], warnings);
     }
-
-    public GrabStatementDto ReadGrabStatement(Stream pdf) => Import.GrabStatementReader.Read(pdf);
 
     public async Task<DuplicateCheckResult> CheckDuplicatesAsync(
         Guid userId, DuplicateCheckRequest request, CancellationToken ct = default)

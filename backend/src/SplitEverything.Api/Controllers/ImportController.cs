@@ -40,20 +40,6 @@ public sealed class ImportController(
             stream, commit with { SourceLabel = commit.SourceLabel ?? file.FileName }, ct));
     }
 
-    [HttpPost("grab/read")]
-    [RequestSizeLimit(MaxCsvBytes)]
-    public async Task<ActionResult<GrabStatementDto>> ReadGrab(IFormFile file, CancellationToken ct)
-    {
-        if (file.Length == 0) throw new ValidationException("Attach the Grab statement PDF.");
-
-        await using var upload = file.OpenReadStream();
-        using var buffer = new MemoryStream();
-        await upload.CopyToAsync(buffer, ct);
-        buffer.Position = 0;
-
-        return Ok(imports.ReadGrabStatement(buffer));
-    }
-
     [HttpPost("statement/commit")]
     public async Task<ActionResult<ImportCommitResult>> CommitStatement(
         StatementCommitRequest request, CancellationToken ct)

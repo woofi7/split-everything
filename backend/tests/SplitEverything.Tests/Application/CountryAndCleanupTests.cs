@@ -129,12 +129,35 @@ public class CountryAndCleanupTests(PostgresFixture fixture) : ServiceTestBase(f
     }
 
     [Fact]
+    public async Task Every_way_in_stores_an_expense_on_its_calendar_day_at_noon_utc()
+    {
+        var (userId, group, alice, bob) = await SetupAsync();
+        var synced = Guid.CreateVersion7();
+
+        var payload = JsonSerializer.Deserialize<Dictionary<string, object?>>(Payload(synced, group.Id, alice, bob))!;
+        payload["spentAt"] = "2026-11-02T03:30:00Z";
+        payload["splitType"] = (int)SplitType.ExactAmount;
+        await PushAsync(userId, group.Id, synced, SyncOperation.Create, JsonSerializer.Serialize(payload), 1);
+
+        var direct = await Expenses.CreateAsync(userId, new CreateExpenseRequest(group.Id, alice, "Late", 10m, "CAD",
+            new DateTimeOffset(2026, 3, 14, 23, 59, 0, TimeSpan.Zero), SplitType.Equal,
+            [new SplitInputDto(alice, null)], null, null, null, null, null, null));
+        var moved = await Expenses.UpdateAsync(userId, direct.Id, new UpdateExpenseRequest(null, null, null, null,
+            new DateTimeOffset(2026, 3, 15, 1, 0, 0, TimeSpan.Zero), null, null, null, null, null, null));
+
+        (await NewContext().Expenses.SingleAsync(e => e.Id == synced)).SpentAt
+            .ShouldBe(new DateTimeOffset(2026, 11, 2, 12, 0, 0, TimeSpan.Zero));
+        direct.SpentAt.ShouldBe(new DateTimeOffset(2026, 3, 14, 12, 0, 0, TimeSpan.Zero));
+        moved.SpentAt.ShouldBe(new DateTimeOffset(2026, 3, 15, 12, 0, 0, TimeSpan.Zero));
+    }
+
+    [Fact]
     public async Task An_admin_turns_optional_fields_on_and_off()
     {
         var (userId, group, _, _) = await SetupAsync();
 
-        var on = await Groups.UpdateAsync(userId, group.Id, new UpdateGroupRequest(null, null, null, null, null, OptionalFields: ["Country", "country"]));
-        on.OptionalFields.ShouldBe(["country"]);
+        var on = await Groups.UpdateAsync(userId, group.Id, new UpdateGroupRequest(null, null, null, null, null, OptionalFields: ["Country", "country", "Category"]));
+        on.OptionalFields.ShouldBe(["country", "category"]);
 
         var off = await Groups.UpdateAsync(userId, group.Id, new UpdateGroupRequest(null, null, null, null, null, OptionalFields: []));
         off.OptionalFields.ShouldBeNull();
@@ -177,32 +200,18 @@ public class CountryAndCleanupTests(PostgresFixture fixture) : ServiceTestBase(f
     }
 
     [Fact]
-    public async Task A_statement_row_keeps_its_country_and_the_moment_it_happened()
+    public async Task A_statement_row_keeps_its_country()
     {
         var (userId, group, alice, _) = await SetupAsync();
-        var ride = new DateTimeOffset(2025, 11, 20, 14, 46, 0, TimeSpan.FromHours(7));
 
         await Imports.CommitStatementAsync(userId, new StatementCommitRequest([
-            new ConfirmedStatementRow(group.Id, alice, "Grab: Leaf Hostel → Museum", 41m, "CAD", TestData.Jan1, SplitType.Equal,
-                [new SplitInputDto(alice, null)], "grab:A-1", "Grab A-1", "transport", "th", ride),
-            new ConfirmedStatementRow(group.Id, alice, "Future ride", 10m, "CAD", TestData.Jan1, SplitType.Equal,
-                [new SplitInputDto(alice, null)], "grab:A-2", null, null, null, Clock.UtcNow.AddDays(3))
-        ], true, "Grab statement"));
+            new ConfirmedStatementRow(group.Id, alice, "Night market", 41m, "CAD", TestData.Jan1, SplitType.Equal,
+                [new SplitInputDto(alice, null)], "stmt-1", null, null, "th")
+        ], true, "visa.pdf"));
 
-        var rows = await NewContext().Expenses.Where(e => e.GroupId == group.Id).ToListAsync();
-        var first = rows.Single(e => e.ImportFingerprint == "grab:A-1");
-        first.CountryCode.ShouldBe("TH");
-        first.CreatedAt.ShouldBe(ride);
-        first.CreatedAt.Offset.ShouldBe(TimeSpan.Zero);
-        rows.Single(e => e.ImportFingerprint == "grab:A-2").CreatedAt.ShouldBe(Clock.UtcNow);
-
-        var check = await Imports.CheckDuplicatesAsync(userId, new DuplicateCheckRequest(["grab:A-1", "grab:A-9"], null));
-        check.Matches.ShouldHaveSingleItem().Fingerprint.ShouldBe("grab:A-1");
+        (await NewContext().Expenses.SingleAsync(e => e.GroupId == group.Id && e.ImportFingerprint == "stmt-1"))
+            .CountryCode.ShouldBe("TH");
     }
-
-    [Fact]
-    public void A_file_that_is_not_a_statement_is_refused()
-        => Should.Throw<ValidationException>(() => Imports.ReadGrabStatement(new MemoryStream([1, 2, 3])));
 
     [Fact]
     public async Task The_stats_break_spending_down_by_country_only_when_there_is_one()

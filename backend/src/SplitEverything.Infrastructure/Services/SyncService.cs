@@ -399,7 +399,7 @@ public sealed class SyncService(
         stored.AmountInBaseCurrency = payload.AmountInBaseCurrency ?? payload.Amount.Value;
         stored.ExchangeRate = payload.ExchangeRate ?? 1m;
         stored.ExchangeRateAsOf = conversion?.AsOf;
-        stored.SpentAt = payload.SpentAt ?? operation.ClientTimestamp;
+        stored.SpentAt = CalendarDay.Of(payload.SpentAt ?? operation.ClientTimestamp);
         stored.SplitType = payload.SplitType ?? SplitType.Equal;
         stored.ReceiptId = payload.ReceiptId;
         stored.Notes = payload.Notes?.Trim();
