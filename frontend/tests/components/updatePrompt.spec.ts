@@ -4,6 +4,7 @@ import UpdatePrompt from '@/components/ui/UpdatePrompt.vue'
 import { router } from '@/router'
 import { pwa, resetPwa } from '../support/pwaRegister'
 import { noticeServerVersion, resetServerVersionCheck } from '@/api/serverVersion'
+import { clearToasts, toasts } from '@/ui/toasts'
 
 const mountPrompt = async () => {
   const wrapper = mount(UpdatePrompt, { global: { stubs: { teleport: true } } })
@@ -28,6 +29,8 @@ beforeEach(() => {
 })
 
 afterEach(() => {
+  window.sessionStorage.clear()
+  clearToasts()
   resetPwa()
   resetServerVersionCheck()
   vi.restoreAllMocks()
@@ -105,6 +108,36 @@ describe('UpdatePrompt', () => {
     wrapper.unmount()
     noticeServerVersion('v0.12.3', 2_000_000)
     expect(registration.update).toHaveBeenCalledTimes(1)
+  })
+
+  it('covers the screen with an updating notice while the new version loads', async () => {
+    vi.stubEnv('VITE_APP_VERSION', 'v0.12.4')
+    const wrapper = await newVersion(await mountPrompt())
+
+    expect(wrapper.find('[data-testid="updating"]').text()).toContain('Updating to the new version')
+    expect(window.sessionStorage.getItem('split-everything.updated-from')).toBe('v0.12.4')
+  })
+
+  it('says which version it updated to once the new one is running, and only once', async () => {
+    vi.stubEnv('VITE_APP_VERSION', 'v0.12.5')
+    window.sessionStorage.setItem('split-everything.updated-from', 'v0.12.4')
+
+    await mountPrompt()
+    expect(toasts.value.map((toast) => toast.text)).toContain('Updated to v0.12.5.')
+    expect(window.sessionStorage.getItem('split-everything.updated-from')).toBeNull()
+
+    clearToasts()
+    await mountPrompt()
+    expect(toasts.value).toHaveLength(0)
+  })
+
+  it('says nothing when the reload brought back the same version', async () => {
+    vi.stubEnv('VITE_APP_VERSION', 'v0.12.4')
+    window.sessionStorage.setItem('split-everything.updated-from', 'v0.12.4')
+
+    await mountPrompt()
+
+    expect(toasts.value).toHaveLength(0)
   })
 
   it('mentions being ready to work offline, once', async () => {

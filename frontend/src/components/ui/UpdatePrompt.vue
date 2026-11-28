@@ -3,6 +3,11 @@ import { t } from '@/i18n'
 import { onMounted, onUnmounted, ref } from 'vue'
 import { router } from '@/router'
 import { onServerVersionChanged } from '@/api/serverVersion'
+import { appVersion } from '@/api/config'
+import { notify } from '@/ui/toasts'
+import Spinner from '@/components/ui/Spinner.vue'
+
+const UPDATED_FROM_KEY = 'split-everything.updated-from'
 
 const SCREENS_WITH_INPUT = new Set([
   'add-expense',
@@ -19,6 +24,7 @@ const SCREENS_WITH_INPUT = new Set([
 const ready = ref(false)
 const dismissed = ref(false)
 const offlineReady = ref(false)
+const updating = ref(false)
 let apply: ((reload?: boolean) => Promise<void>) | null = null
 let applying = false
 const cleanups: Array<() => void> = []
@@ -33,7 +39,16 @@ function lookForTheNewVersion(registration: { update: () => Promise<unknown> }):
   cleanups.push(onServerVersionChanged(() => void registration.update().catch(() => {})))
 }
 
+function announceFinishedUpdate(): void {
+  const previous = window.sessionStorage.getItem(UPDATED_FROM_KEY)
+  if (previous === null) return
+
+  window.sessionStorage.removeItem(UPDATED_FROM_KEY)
+  if (previous !== appVersion()) notify(t('Updated to {version}.', { version: appVersion() }), 'done')
+}
+
 onMounted(async () => {
+  announceFinishedUpdate()
   cleanups.push(router.afterEach(() => applyWhenIdle()))
 
   try {
@@ -67,11 +82,23 @@ async function update(): Promise<void> {
   if (applying) return
   applying = true
   ready.value = false
+  updating.value = true
+  window.sessionStorage.setItem(UPDATED_FROM_KEY, appVersion())
   await apply?.(true)
 }
 </script>
 <template>
   <Teleport to="body">
+    <div
+      v-if="updating"
+      data-testid="updating"
+      class="fixed inset-0 z-[60] flex flex-col items-center justify-center gap-3 bg-[var(--surface)] text-sm"
+      role="status"
+      aria-live="polite"
+    >
+      <Spinner size="md" />
+      <span>{{ t('Updating to the new version') }}</span>
+    </div>
     <div
       v-if="ready && !dismissed"
       data-testid="update-prompt"

@@ -619,4 +619,6 @@ export const fr: Record<string, string> = {
   'By country': 'Par pays',
   '1 comment': '1 commentaire',
   'A new version is ready. It loads when you leave this screen.': 'Une nouvelle version est prête. Elle se charge quand vous quittez cet écran.',
+  'Updating to the new version': 'Mise à jour vers la nouvelle version',
+  'Updated to {version}.': 'Mis à jour vers {version}.',
 }
