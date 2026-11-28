@@ -15,6 +15,7 @@ export default defineConfig({
       filename: 'service-worker.ts',
       injectManifest: {
         globPatterns: ['**/*.{js,css,html,svg,png,woff2}'],
+        globIgnores: ['flags/**'],
       },
       manifest: {
         name: 'Split Everything',
@@ -44,5 +45,15 @@ export default defineConfig({
       '/hubs': { target: 'http://localhost:5080', ws: true, changeOrigin: true, xfwd: true },
     },
   },
-  build: { sourcemap: true },
+  build: {
+    sourcemap: true,
+    rollupOptions: {
+      output: {
+        assetFileNames: (asset) =>
+          (asset.originalFileNames ?? []).some((name) => name.includes('flag-icons/'))
+            ? 'flags/[name]-[hash][extname]'
+            : 'assets/[name]-[hash][extname]',
+      },
+    },
+  },
 })

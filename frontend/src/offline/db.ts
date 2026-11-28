@@ -19,6 +19,8 @@ export interface LocalGroup {
   defaultSplitType?: SplitType
   defaultSplitValues?: Record<string, number> | null
   ignoredNamePatterns?: string[] | null
+  optionalFields?: string[] | null
+  dismissedDuplicates?: string[] | null
   myNetBalance: number
   totalSpend: number
   expenseCount: number
@@ -75,6 +77,8 @@ export interface LocalExpense {
   receiptId?: string | null
   notes?: string | null
   categoryKey?: string | null
+  countryCode?: string | null
+  createdAt?: string
   payers?: LocalPayer[]
   splits: LocalSplit[]
   items: LocalItem[]

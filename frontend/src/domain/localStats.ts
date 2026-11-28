@@ -5,6 +5,7 @@ export interface LocalStatsExpense {
   groupId: string
   paidByMemberId: string
   categoryKey?: string | null
+  countryCode?: string | null
   amountInBaseCurrency: number
   spentAt: string
   splits: readonly { memberId: string; amountInBaseCurrency: number }[]
@@ -67,6 +68,12 @@ export interface LocalCategorySpend {
   expenseCount: number
 }
 
+export interface LocalCountrySpend {
+  countryCode: string | null
+  amount: number
+  expenseCount: number
+}
+
 export interface LocalStats {
   currency: string
   totalSpend: number
@@ -76,6 +83,7 @@ export interface LocalStats {
   spendOverTime: LocalSpendPoint[]
   byMember: LocalMemberSpend[]
   byCategory: LocalCategorySpend[]
+  byCountry: LocalCountrySpend[] | null
 }
 
 export function computeStats(input: LocalStatsInput): LocalStats {
@@ -113,7 +121,29 @@ export function computeStats(input: LocalStatsInput): LocalStats {
     spendOverTime: spendOverTime(expenses, input.granularity, names, round),
     byMember: byMember(input, names, round),
     byCategory: byCategory(expenses, round),
+    byCountry: byCountry(expenses, round),
   }
+}
+
+function byCountry(
+  expenses: readonly LocalStatsExpense[],
+  round: (amount: number) => number,
+): LocalCountrySpend[] | null {
+  if (!expenses.some((expense) => expense.countryCode)) return null
+
+  const totals = new Map<string | null, { amount: number; expenseCount: number }>()
+  for (const expense of expenses) {
+    const key = expense.countryCode ?? null
+    const found = totals.get(key) ?? { amount: 0, expenseCount: 0 }
+    found.amount += expense.amountInBaseCurrency
+    found.expenseCount += 1
+    totals.set(key, found)
+  }
+
+  return [...totals]
+    .map(([countryCode, row]) => ({ countryCode, amount: round(row.amount), expenseCount: row.expenseCount }))
+    .filter((row) => row.amount !== 0)
+    .sort((left, right) => right.amount - left.amount || (left.countryCode ?? '').localeCompare(right.countryCode ?? ''))
 }
 
 function byCategory(

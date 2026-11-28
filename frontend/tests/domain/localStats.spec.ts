@@ -304,3 +304,29 @@ describe('spending by category', () => {
     })
   })
 })
+
+describe('local stats by country', () => {
+  const spent = (countryCode: string | null, amount: number) => ({
+    groupId: 'group-1',
+    paidByMemberId: 'member-alice',
+    countryCode,
+    amountInBaseCurrency: amount,
+    spentAt: '2026-01-05T12:00:00Z',
+    splits: [{ memberId: 'member-alice', amountInBaseCurrency: amount }],
+  })
+
+  const statsOf = (expenses: ReturnType<typeof spent>[]) =>
+    computeStats({ currency: 'CAD', granularity: 'month', myMemberIds: [], members: [], expenses, settlements: [] })
+
+  it('totals each country, largest first, with what has none', () => {
+    expect(statsOf([spent('VN', 10), spent('TH', 30), spent(null, 5), spent('VN', 15), spent('FR', 0)]).byCountry).toEqual([
+      { countryCode: 'TH', amount: 30, expenseCount: 1 },
+      { countryCode: 'VN', amount: 25, expenseCount: 2 },
+      { countryCode: null, amount: 5, expenseCount: 1 },
+    ])
+  })
+
+  it('says nothing about countries when no expense has one', () => {
+    expect(statsOf([spent(null, 5)]).byCountry).toBeNull()
+  })
+})

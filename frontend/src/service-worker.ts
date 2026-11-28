@@ -2,6 +2,8 @@
 import { precacheAndRoute, cleanupOutdatedCaches } from 'workbox-precaching'
 import { NavigationRoute, registerRoute } from 'workbox-routing'
 import { createHandlerBoundToURL } from 'workbox-precaching'
+import { CacheFirst } from 'workbox-strategies'
+import { ExpirationPlugin } from 'workbox-expiration'
 
 declare let self: ServiceWorkerGlobalScope
 
@@ -11,6 +13,14 @@ precacheAndRoute(self.__WB_MANIFEST)
 registerRoute(new NavigationRoute(createHandlerBoundToURL('index.html'), {
   denylist: [/^\/api\//, /^\/hubs\//],
 }))
+
+registerRoute(
+  ({ url }) => url.pathname.startsWith('/flags/'),
+  new CacheFirst({
+    cacheName: 'flags',
+    plugins: [new ExpirationPlugin({ maxEntries: 300 })],
+  }),
+)
 
 self.addEventListener('message', (event) => {
   if (event.data?.type === 'SKIP_WAITING') void self.skipWaiting()

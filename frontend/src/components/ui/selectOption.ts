@@ -7,6 +7,7 @@ export interface SelectOption<V extends string | null = string | null> {
   keywords?: readonly string[]
   icon?: IconDefinition
   iconColor?: string
+  flag?: string
   group?: string
   disabled?: boolean
 }

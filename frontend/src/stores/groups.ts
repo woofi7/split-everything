@@ -21,6 +21,8 @@ interface GroupSummaryDto {
   defaultSplitType?: SplitType
   defaultSplitValues?: Record<string, number> | null
   ignoredNamePatterns?: string[] | null
+  optionalFields?: string[] | null
+  dismissedDuplicates?: string[] | null
   id: string
   name: string
   baseCurrency: string
@@ -276,6 +278,7 @@ export const useGroupsStore = defineStore('groups', () => {
       defaultSplitType: SplitType
       defaultSplitValues: Record<string, number> | null
       ignoredNamePatterns: string[]
+      optionalFields: string[]
     }>,
   ): Promise<LocalGroup> {
     const payload: Record<string, unknown> = { ...changes }
@@ -308,6 +311,16 @@ export const useGroupsStore = defineStore('groups', () => {
     const dto = await requireApi().post<GroupSummaryDto>(`/groups/${groupId}/unarchive`)
     const local = toLocalGroup(dto, groups.value)
 
+    await db.groups.put(local)
+    upsert(local)
+  }
+
+  async function dismissDuplicates(groupId: string, expenseIds: string[]): Promise<void> {
+    const dto = await requireApi().post<GroupSummaryDto>(`/groups/${groupId}/dismissed-duplicates`, {
+      expenseIds,
+    })
+
+    const local = toLocalGroup(dto, groups.value)
     await db.groups.put(local)
     upsert(local)
   }
@@ -442,6 +455,7 @@ export const useGroupsStore = defineStore('groups', () => {
     membersOf,
     colorsOf,
     myMemberId,
+    dismissDuplicates,
   }
 })
 
@@ -464,6 +478,9 @@ function toLocalGroup(dto: GroupSummaryDto, existing: LocalGroup[]): LocalGroup 
     defaultSplitType: dto.defaultSplitType ?? previous?.defaultSplitType ?? 'Equal',
     defaultSplitValues: dto.defaultSplitValues ?? previous?.defaultSplitValues ?? null,
     ignoredNamePatterns: dto.ignoredNamePatterns ?? previous?.ignoredNamePatterns ?? null,
+    optionalFields: dto.optionalFields !== undefined ? dto.optionalFields : (previous?.optionalFields ?? null),
+    dismissedDuplicates:
+      dto.dismissedDuplicates !== undefined ? dto.dismissedDuplicates : (previous?.dismissedDuplicates ?? null),
     myNetBalance: dto.myNetBalance,
     totalSpend: dto.totalSpend ?? previous?.totalSpend ?? 0,
     expenseCount: dto.expenseCount ?? previous?.expenseCount ?? 0,

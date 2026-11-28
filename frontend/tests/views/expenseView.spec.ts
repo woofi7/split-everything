@@ -185,7 +185,7 @@ describe('ExpenseView', () => {
       expenses: [testExpense()],
     })
 
-    await wrapper.find('input[type="text"]').setValue('Was this the taxi?')
+    await wrapper.find('[data-testid="comment-input"]').setValue('Was this the taxi?')
     await wrapper.find('form').trigger('submit')
     await waitFor(() => textOf(wrapper).includes('Was this the taxi?'))
 
@@ -199,7 +199,7 @@ describe('ExpenseView', () => {
       expenses: [testExpense()],
     })
 
-    const input = wrapper.find('input[type="text"]')
+    const input = wrapper.find('[data-testid="comment-input"]')
     await input.setValue('Noted')
     await wrapper.find('form').trigger('submit')
     await waitFor(() => (input.element as HTMLInputElement).value === '')
@@ -213,7 +213,7 @@ describe('ExpenseView', () => {
       expenses: [testExpense()],
     })
 
-    await wrapper.find('input[type="text"]').setValue('   ')
+    await wrapper.find('[data-testid="comment-input"]').setValue('   ')
     await wrapper.find('form').trigger('submit')
     await settle()
 
@@ -304,7 +304,7 @@ describe('ExpenseView comments', () => {
       expenses: [testExpense()],
     })
 
-    await wrapper.find('input[type="text"]').setValue('Mine')
+    await wrapper.find('[data-testid="comment-input"]').setValue('Mine')
     await wrapper.find('form').trigger('submit')
     await waitFor(() => textOf(wrapper).includes('Mine'))
 
@@ -317,7 +317,7 @@ describe('ExpenseView comments', () => {
       expenses: [testExpense()],
     })
 
-    await wrapper.find('input[type="text"]').setValue('Mine')
+    await wrapper.find('[data-testid="comment-input"]').setValue('Mine')
     await wrapper.find('form').trigger('submit')
     await waitFor(() => textOf(wrapper).includes('Mine'))
 

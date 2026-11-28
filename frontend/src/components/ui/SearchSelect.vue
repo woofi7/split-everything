@@ -2,8 +2,9 @@
 import { t } from '@/i18n'
 import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef, watch } from 'vue'
 import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome'
-import { fuzzySearch } from '@/domain/fuzzySearch'
+import { fuzzySearch, highlightSegments } from '@/domain/fuzzySearch'
 import type { SelectOption } from '@/components/ui/selectOption'
+import CountryFlag from '@/components/ui/CountryFlag.vue'
 
 const SEARCH_FROM = 8
 const DESKTOP_ROOM = 320
@@ -156,24 +157,9 @@ function onEnter(): void {
   if (canCreate.value) create()
 }
 
-function segments(value: string, indices: readonly number[]): Array<{ text: string; matched: boolean }> {
-  const matched = new Set(indices)
-  const parts: Array<{ text: string; matched: boolean }> = []
-
-  for (let index = 0; index < value.length; index++) {
-    const isMatch = matched.has(index)
-    const last = parts[parts.length - 1]
-
-    if (last && last.matched === isMatch) last.text += value[index]
-    else parts.push({ text: value[index], matched: isMatch })
-  }
-
-  return parts
-}
-
 function labelSegments(result: { item: SelectOption<T>; indices: readonly number[]; fieldIndex: number }) {
   return result.fieldIndex === 0
-    ? segments(result.item.label, result.indices)
+    ? highlightSegments(result.item.label, result.indices)
     : [{ text: result.item.label, matched: false }]
 }
 
@@ -222,6 +208,7 @@ defineExpose({ open, close })
           :style="{ color: chosen.iconColor }"
           aria-hidden="true"
         />
+        <CountryFlag v-else-if="chosen?.flag" :code="chosen.flag" decorative class="h-3.5 w-5 shrink-0 rounded-sm" />
         <span class="min-w-0 flex-1 truncate" :class="chosen && chosen.value !== null ? '' : 'text-[var(--text-muted)]'">
           <slot name="label" :chosen="chosen">{{ chosen?.label ?? placeholder }}</slot>
         </span>
@@ -295,6 +282,7 @@ defineExpose({ open, close })
                   :style="{ color: result.item.iconColor }"
                   aria-hidden="true"
                 />
+                <CountryFlag v-else-if="result.item.flag" :code="result.item.flag" decorative class="h-3.5 w-5 shrink-0 rounded-sm" />
                 <span class="min-w-0 flex-1 truncate" :class="result.item.value === modelValue ? 'font-medium text-accent' : ''">
                   <template v-for="(part, at) in labelSegments(result)" :key="at">
                     <mark v-if="part.matched" class="bg-transparent font-semibold text-accent">{{ part.text }}</mark>

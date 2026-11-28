@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { t } from '@/i18n'
+import { t, intlLocale } from '@/i18n'
+import CountryFlag from '@/components/ui/CountryFlag.vue'
+import { countryName } from '@/domain/countries'
 import SearchSelect from '@/components/ui/SearchSelect.vue'
 import { computed, onMounted, ref, useTemplateRef, watch } from 'vue'
 import AppShell from '@/components/layout/AppShell.vue'
@@ -53,6 +55,12 @@ interface CategorySpend {
   expenseCount: number
 }
 
+interface CountrySpend {
+  countryCode: string | null
+  amount: number
+  expenseCount: number
+}
+
 interface MemberSpend {
   memberId: string
   memberName: string
@@ -70,6 +78,7 @@ interface Dashboard {
   spendOverTime: SpendPoint[]
   byMember: MemberSpend[]
   byCategory?: CategorySpend[]
+  byCountry?: CountrySpend[] | null
 }
 
 const auth = useAuthStore()
@@ -187,6 +196,20 @@ const spendByCategory = computed(() => {
       share: largest > 0 ? row.amount / largest : 0,
     }
   })
+})
+
+const spendByCountry = computed(() => {
+  const rows = dashboard.value?.byCountry ?? []
+  const largest = rows.reduce((most, row) => Math.max(most, row.amount), 0)
+
+  return rows.map((row) => ({
+    key: row.countryCode ?? '',
+    code: row.countryCode,
+    name: row.countryCode ? countryName(row.countryCode, intlLocale.value) : t('No country'),
+    amount: row.amount,
+    expenseCount: row.expenseCount,
+    share: largest > 0 ? row.amount / largest : 0,
+  }))
 })
 
 const scopeName = computed(() => {
@@ -576,6 +599,37 @@ async function refresh(): Promise<void> {
                 <span
                   class="block h-full rounded-full"
                   :style="{ width: `${Math.max(row.share * 100, 2)}%`, backgroundColor: row.colour }"
+                  aria-hidden="true"
+                />
+              </span>
+            </li>
+          </ul>
+        </section>
+        <section v-if="spendByCountry.length > 0" data-testid="stats-countries" class="surface-card mb-4 p-4 lg:mb-0">
+          <h2 class="mb-3 text-sm font-medium text-[var(--text-muted)]">{{ t('By country') }}</h2>
+          <ul class="flex flex-col gap-2.5">
+            <li
+              v-for="row in spendByCountry"
+              :key="row.key"
+              data-testid="country-row"
+              :data-country="row.key"
+              class="flex flex-col gap-1"
+            >
+              <span class="flex items-baseline justify-between gap-3 text-sm">
+                <span class="flex min-w-0 items-center gap-2">
+                  <CountryFlag v-if="row.code" :code="row.code" decorative class="h-3.5 w-5 shrink-0 rounded-sm" />
+                  <span v-else class="h-3.5 w-5 shrink-0 rounded-sm bg-[var(--surface-sunken)]" aria-hidden="true" />
+                  <span class="truncate">{{ row.name }}</span>
+                  <span class="shrink-0 text-xs text-[var(--text-muted)]">{{ row.expenseCount }}</span>
+                </span>
+                <span class="shrink-0 tabular-nums">
+                  {{ formatMoney(row.amount, dashboard.currency) }}
+                </span>
+              </span>
+              <span class="h-1.5 w-full overflow-hidden rounded-full" style="background: var(--surface-sunken)">
+                <span
+                  class="block h-full rounded-full bg-brand-500"
+                  :style="{ width: `${Math.max(row.share * 100, 2)}%` }"
                   aria-hidden="true"
                 />
               </span>

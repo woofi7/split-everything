@@ -189,11 +189,11 @@ describe('ActivityView showing what is already settled', () => {
     })
     await settle()
 
-    expect(wrapper.find('[data-testid="already-settled-toggle"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="settlements-toggle"]').exists()).toBe(true)
     expect(wrapper.find('[data-testid="section-count"]').text()).toBe('1')
     expect(wrapper.find('[data-testid="settlement-row"]').exists()).toBe(false)
 
-    await wrapper.find('[data-testid="already-settled-toggle"]').trigger('click')
+    await wrapper.find('[data-testid="settlements-toggle"]').trigger('click')
 
     expect(wrapper.findAll('[data-testid="settlement-row"]')).toHaveLength(1)
     expect(textOf(wrapper)).toContain('Bob paid Alice')
@@ -207,19 +207,19 @@ describe('ActivityView showing what is already settled', () => {
     })
     await settle()
 
-    await wrapper.find('[data-testid="already-settled-toggle"]').trigger('click')
+    await wrapper.find('[data-testid="settlements-toggle"]').trigger('click')
     await wrapper.find('[data-testid="unsettle-settlement-1"]').trigger('click')
     await settle()
 
     expect(expensesStore.settlementsForGroup(GROUP_ID)).toHaveLength(0)
-    expect(wrapper.find('[data-testid="already-settled-toggle"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="settlements-toggle"]').exists()).toBe(false)
   })
 
   it('shows nothing when nothing has been settled', async () => {
     const { wrapper } = await mountView(ActivityView, { api: feed() })
     await settle()
 
-    expect(wrapper.find('[data-testid="already-settled-toggle"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="settlements-toggle"]').exists()).toBe(false)
   })
 })
 

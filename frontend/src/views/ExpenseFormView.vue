@@ -1,10 +1,13 @@
 <script setup lang="ts">
 import { intlLocale, t } from '@/i18n'
 import { computed, nextTick, onMounted, ref, useTemplateRef, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { RouterLink, useRoute, useRouter } from 'vue-router'
+import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome'
+import { faReceipt } from '@fortawesome/free-solid-svg-icons'
 import AppShell from '@/components/layout/AppShell.vue'
 import AddKindSwitch from '@/components/expenses/AddKindSwitch.vue'
 import CategoryPicker from '@/components/expenses/CategoryPicker.vue'
+import CountryPicker from '@/components/expenses/CountryPicker.vue'
 import CurrencyPicker from '@/components/expenses/CurrencyPicker.vue'
 import SearchSelect from '@/components/ui/SearchSelect.vue'
 import MoneyAmount from '@/components/ui/MoneyAmount.vue'
@@ -118,10 +121,46 @@ function prefillFromExpense(): void {
   )
 
   categoryKey.value = existing.categoryKey ?? null
+  countryCode.value = existing.countryCode ?? null
+  countryTouched.value = true
   isGuess.value = false
 }
 
 const group = computed(() => groups.groups.find((candidate) => candidate.id === groupId.value))
+
+const countryCode = ref<string | null>(null)
+const countryTouched = ref(false)
+const showCountry = computed(() => (group.value?.optionalFields ?? []).includes('country'))
+
+const groupCountries = computed(() => {
+  const counts = new Map<string, number>()
+  let latest: string | null = null
+
+  for (const expense of expenses.forGroup(groupId.value)) {
+    if (!expense.countryCode) continue
+    latest ??= expense.countryCode
+    counts.set(expense.countryCode, (counts.get(expense.countryCode) ?? 0) + 1)
+  }
+
+  return {
+    latest,
+    suggested: [...counts].sort((left, right) => right[1] - left[1]).slice(0, 6).map(([code]) => code),
+  }
+})
+
+watch(
+  [() => groupCountries.value.latest, groupId],
+  ([latest]) => {
+    if (isEditing.value || countryTouched.value) return
+    countryCode.value = latest
+  },
+  { immediate: true },
+)
+
+function chooseCountry(code: string | null): void {
+  countryCode.value = code
+  countryTouched.value = true
+}
 const categories = computed(() => groups.categoriesOf(groupId.value))
 
 watch([description, categories], () => {
@@ -340,8 +379,15 @@ const previewProblem = computed(() => {
   }
 })
 
+const isGroupAdmin = computed(() => {
+  if (!group.value || !auth.user) return false
+  const mine = groups.myMemberId(group.value.id, auth.user.id)
+  const role = group.value.members.find((member) => member.id === mine)?.role
+  return role === 'Owner' || role === 'Admin'
+})
+
 const canSetDefault = computed(() => {
-  if (!group.value) return false
+  if (!group.value || !isGroupAdmin.value) return false
 
   const current = group.value.defaultSplitType ?? 'Equal'
   if (current !== splitType.value) return true
@@ -535,6 +581,7 @@ async function save(): Promise<void> {
     participantIds: participantIds.value,
     splitValues: splitValues.value,
     categoryKey: categoryKey.value,
+    ...(showCountry.value ? { countryCode: countryCode.value } : {}),
   }
 
   if (makeDefault.value) {
@@ -584,6 +631,16 @@ async function save(): Promise<void> {
     :back-label="isEditing ? 'Expense' : 'Dashboard'"
   >
     <AddKindSwitch v-if="!isEditing" current="expense" />
+    <RouterLink
+      v-if="!isEditing && groupId"
+      :to="{ name: 'receipt-expense', params: { groupId } }"
+      data-testid="split-receipt"
+      class="btn btn-press btn-secondary mb-3 w-full text-sm"
+      style="border-color: var(--border)"
+    >
+      <FontAwesomeIcon :icon="faReceipt" class="h-4 w-4" aria-hidden="true" />
+      {{ t('Split a receipt item by item') }}
+    </RouterLink>
     <form class="flex flex-col gap-3" @submit.prevent="save">
       <div class="flex items-end gap-3">
         <label class="flex min-w-0 flex-1 flex-col gap-1">
@@ -699,6 +756,14 @@ async function save(): Promise<void> {
             @create="createCategory"
           />
         </div>
+        <label v-if="showCountry" class="flex min-w-0 flex-col gap-1">
+          <span class="text-xs text-[var(--text-muted)]">{{ t('Country') }}</span>
+          <CountryPicker
+            :model-value="countryCode"
+            :suggested="groupCountries.suggested"
+            @update:model-value="chooseCountry"
+          />
+        </label>
         <label v-if="!isShared" class="flex min-w-0 flex-col gap-1">
           <span class="text-xs text-[var(--text-muted)]">{{ t('Who paid') }}</span>
           <SearchSelect

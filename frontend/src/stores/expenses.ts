@@ -35,6 +35,7 @@ export interface ExpenseDraft {
   receiptId?: string | null
   notes?: string | null
   categoryKey?: string | null
+  countryCode?: string | null
 }
 
 export interface SettlementDraft {
@@ -97,7 +98,7 @@ export const useExpensesStore = defineStore('expenses', () => {
     expenses.value
       .filter((expense) => expense.groupId === groupId && !expense.isDeleted)
       .slice()
-      .sort((left, right) => right.spentAt.localeCompare(left.spentAt))
+      .sort(newestFirst)
 
   const settlementsForGroup = (groupId: string): LocalSettlement[] =>
     settlements.value
@@ -157,6 +158,8 @@ export const useExpensesStore = defineStore('expenses', () => {
       receiptId: draft.receiptId ?? null,
       notes: draft.notes ?? null,
       categoryKey: draft.categoryKey ?? null,
+      countryCode: draft.countryCode ?? null,
+      createdAt: new Date().toISOString(),
       splits: shares.map((share, index) => ({
         memberId: share.memberId,
         amount: share.amount,
@@ -191,7 +194,7 @@ export const useExpensesStore = defineStore('expenses', () => {
 
   async function edit(
     expenseId: string,
-    changes: Partial<Pick<ExpenseDraft, 'description' | 'amount' | 'currency' | 'exchangeRate' | 'rateIsEstimate' | 'spentAt' | 'splitType' | 'participantIds' | 'splitValues' | 'items' | 'notes' | 'receiptId' | 'paidByMemberId' | 'payers' | 'categoryKey'>>,
+    changes: Partial<Pick<ExpenseDraft, 'description' | 'amount' | 'currency' | 'exchangeRate' | 'rateIsEstimate' | 'spentAt' | 'splitType' | 'participantIds' | 'splitValues' | 'items' | 'notes' | 'receiptId' | 'paidByMemberId' | 'payers' | 'categoryKey' | 'countryCode'>>,
   ): Promise<LocalExpense> {
     const existing = await db.expenses.get(expenseId)
     if (!existing) throw new Error('That expense is not on this device.')
@@ -268,6 +271,7 @@ export const useExpensesStore = defineStore('expenses', () => {
       receiptId: changes.receiptId ?? existing.receiptId,
       notes: changes.notes ?? existing.notes,
       categoryKey: changes.categoryKey === undefined ? existing.categoryKey : changes.categoryKey,
+      countryCode: changes.countryCode === undefined ? (existing.countryCode ?? null) : changes.countryCode,
       items: changes.items ?? existing.items,
       splits: shares.map((share, index) => ({
         memberId: share.memberId,
@@ -982,6 +986,21 @@ function absorbResidue(amounts: number[], total: number, baseCurrency: string): 
   )
 }
 
+function addedAt(expense: LocalExpense): number {
+  const parsed = expense.createdAt ? Date.parse(expense.createdAt) : Number.NaN
+  return Number.isNaN(parsed) ? 0 : parsed
+}
+
+export function newestFirst(left: LocalExpense, right: LocalExpense): number {
+  const byDay = right.spentAt.slice(0, 10).localeCompare(left.spentAt.slice(0, 10))
+  if (byDay !== 0) return byDay
+
+  const byAdded = addedAt(right) - addedAt(left)
+  if (byAdded !== 0) return byAdded
+
+  return right.serverSeq - left.serverSeq
+}
+
 function toWirePayload(expense: LocalExpense) {
   return {
     id: expense.id,
@@ -997,6 +1016,7 @@ function toWirePayload(expense: LocalExpense) {
     receiptId: expense.receiptId,
     notes: expense.notes,
     categoryKey: expense.categoryKey ?? null,
+    countryCode: expense.countryCode ?? null,
     payers: (expense.payers ?? []).map((payer) => ({
       memberId: payer.memberId,
       amount: payer.amount,

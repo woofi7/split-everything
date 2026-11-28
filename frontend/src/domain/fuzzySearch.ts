@@ -113,3 +113,23 @@ export function fuzzySearch<T>(
   const trimmed = limit === undefined ? results : results.slice(0, limit)
   return trimmed.map(({ item, score, indices, fieldIndex }) => ({ item, score, indices, fieldIndex }))
 }
+
+export interface HighlightSegment {
+  text: string
+  matched: boolean
+}
+
+export function highlightSegments(value: string, indices: readonly number[]): HighlightSegment[] {
+  const matched = new Set(indices)
+  const parts: HighlightSegment[] = []
+
+  for (let index = 0; index < value.length; index++) {
+    const isMatch = matched.has(index)
+    const last = parts[parts.length - 1]
+
+    if (last && last.matched === isMatch) last.text += value[index]
+    else parts.push({ text: value[index], matched: isMatch })
+  }
+
+  return parts
+}

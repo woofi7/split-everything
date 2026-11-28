@@ -156,6 +156,17 @@ const myMemberId = computed(() =>
 const name = ref('')
 const iconName = ref<string | null>(null)
 const themeName = ref('')
+const optionalFields = ref<string[]>([])
+
+const OPTIONAL_FIELDS = [
+  { key: 'country', label: t('Country'), hint: t('A country for each expense, with its flag on the card and a breakdown in the stats.') },
+]
+
+function toggleOptionalField(key: string, on: boolean): void {
+  optionalFields.value = on
+    ? [...new Set([...optionalFields.value, key])]
+    : optionalFields.value.filter((field) => field !== key)
+}
 const isPickingIcon = ref(false)
 const inviteEmail = ref('')
 const newInvite = ref<InviteDto | null>(null)
@@ -275,6 +286,7 @@ onMounted(async () => {
   name.value = loaded?.name ?? ''
   iconName.value = loaded?.iconName ?? null
   themeName.value = loaded?.themeName ?? ''
+  optionalFields.value = [...(loaded?.optionalFields ?? [])]
   readSplitFromGroup()
 
   await expenses.hydrate()
@@ -295,6 +307,7 @@ const isDirty = computed(() => {
   if (name.value.trim() !== current.name) return true
   if ((iconName.value ?? null) !== (current.iconName ?? null)) return true
   if (themeName.value !== (current.themeName ?? '')) return true
+  if ([...optionalFields.value].sort().join() !== [...(current.optionalFields ?? [])].sort().join()) return true
 
   const storedType = current.defaultSplitType ?? 'Equal'
   if (splitType.value !== storedType) return true
@@ -332,6 +345,7 @@ function revert(): void {
   name.value = current?.name ?? ''
   iconName.value = current?.iconName ?? null
   themeName.value = current?.themeName ?? ''
+  optionalFields.value = [...(current?.optionalFields ?? [])]
   pendingColours.value = {}
   readSplitFromGroup()
 }
@@ -351,6 +365,7 @@ async function save(): Promise<void> {
         name: name.value,
         iconName: iconName.value,
         themeName: themeName.value || null,
+        optionalFields: optionalFields.value,
         defaultSplitType: splitType.value,
         defaultSplitValues: splitNeedsValues.value ? splitValues.value : null,
       })
@@ -571,6 +586,48 @@ async function unarchive(): Promise<void> {
       <p v-if="splitProblem" class="mt-2 text-xs text-owing" role="alert">{{ splitProblem }}</p>
       <p v-if="!canAdminister" class="mt-3 text-xs text-[var(--text-muted)]">{{ t('Only an owner or an admin can change this.') }}
       </p>
+    </section>
+    <section class="surface-card mb-4 p-4" data-testid="optional-fields">
+      <h2 class="mb-1 text-sm font-medium text-[var(--text-muted)]">{{ t('Optional fields') }}</h2>
+      <p class="mb-2 text-xs text-[var(--text-muted)]">{{ t('Extra fields shown when adding or editing an expense in this group.') }}</p>
+      <label
+        v-for="field in OPTIONAL_FIELDS"
+        :key="field.key"
+        class="flex cursor-pointer items-start gap-3 rounded-lg p-2"
+        :class="canAdminister ? '' : 'cursor-not-allowed opacity-70'"
+      >
+        <input
+          type="checkbox"
+          class="mt-1"
+          :data-testid="`optional-field-${field.key}`"
+          :checked="optionalFields.includes(field.key)"
+          :disabled="!canAdminister"
+          @change="toggleOptionalField(field.key, ($event.target as HTMLInputElement).checked)"
+        />
+        <span class="min-w-0">
+          <span class="block text-sm">{{ field.label }}</span>
+          <span class="block text-xs text-[var(--text-muted)]">{{ field.hint }}</span>
+        </span>
+      </label>
+      <p v-if="!canAdminister" class="mt-2 text-xs text-[var(--text-muted)]">{{ t('Only an owner or an admin can change this.') }}
+      </p>
+    </section>
+    <section class="surface-card mb-4 flex flex-col gap-2 p-4" data-testid="group-tools">
+      <h2 class="text-sm font-medium text-[var(--text-muted)]">{{ t('Clean up and import') }}</h2>
+      <RouterLink
+        :to="{ name: 'group-duplicates', params: { groupId } }"
+        data-testid="duplicates-link"
+        class="btn btn-press btn-secondary w-full"
+        style="border-color: var(--border)"
+      >{{ t('Find duplicate expenses') }}
+      </RouterLink>
+      <RouterLink
+        :to="{ name: 'group-import-grab', params: { groupId } }"
+        data-testid="grab-import-link"
+        class="btn btn-press btn-secondary w-full"
+        style="border-color: var(--border)"
+      >{{ t('Import Grab rides') }}
+      </RouterLink>
     </section>
     <CollapsibleSection :title="t('Categories')" :count="categories.length" testid="categories">
       <CategoryEditor

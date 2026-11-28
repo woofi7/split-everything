@@ -218,6 +218,10 @@
  * scrolled out of the way, and buys a screen that holds still. Installed to a
  * home screen there is no toolbar and nothing to pay.
  */
+html {
+  background: var(--surface);
+}
+
 html,
 body {
   height: 100%;
@@ -380,4 +384,10 @@ body {
      touch target on a phone. */
   min-height: 2.75rem;
   min-width: 2.75rem;
+}
+
+input[type='search']::-webkit-search-cancel-button,
+input[type='search']::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
 }

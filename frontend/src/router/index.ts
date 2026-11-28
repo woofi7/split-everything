@@ -39,6 +39,21 @@ const routes: RouteRecordRaw[] = [
     component: () => import('@/views/FileExpensesView.vue'),
   },
   {
+    path: '/groups/:groupId/duplicates',
+    name: 'group-duplicates',
+    component: () => import('@/views/DuplicatesView.vue'),
+  },
+  {
+    path: '/groups/:groupId/import/grab',
+    name: 'group-import-grab',
+    component: () => import('@/views/GrabImportView.vue'),
+  },
+  {
+    path: '/groups/:groupId/receipt',
+    name: 'receipt-expense',
+    component: () => import('@/views/ReceiptExpenseView.vue'),
+  },
+  {
     path: '/groups/:groupId/expenses/:expenseId',
     name: 'expense',
     component: () => import('@/views/ExpenseView.vue'),

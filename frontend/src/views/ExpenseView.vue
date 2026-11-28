@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { t, intlLocale } from '@/i18n'
-import { computed, onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue'
 import { RouterLink, useRoute, useRouter } from 'vue-router'
 import AppShell from '@/components/layout/AppShell.vue'
 import MoneyAmount from '@/components/ui/MoneyAmount.vue'
@@ -13,6 +13,9 @@ import { formatMoney, formatRate } from '@/domain/money'
 import { categoryFor } from '@/domain/categories'
 import { resolveIcon } from '@/domain/icons'
 import { FontAwesomeIcon } from '@fortawesome/vue-fontawesome'
+import CountryFlag from '@/components/ui/CountryFlag.vue'
+import { countryName } from '@/domain/countries'
+import { useApi } from '@/api/provider'
 
 const route = useRoute()
 const router = useRouter()
@@ -23,6 +26,14 @@ const auth = useAuthStore()
 const groupId = computed(() => String(route.params.groupId))
 const expenseId = computed(() => String(route.params.expenseId))
 const commentDraft = ref('')
+const commentBox = useTemplateRef<HTMLTextAreaElement>('commentBox')
+
+function fitCommentBox(): void {
+  const box = commentBox.value
+  if (!box) return
+  box.style.height = 'auto'
+  box.style.height = `${box.scrollHeight}px`
+}
 const confirmingDelete = ref(false)
 const isDeleting = ref(false)
 
@@ -34,6 +45,27 @@ onMounted(async () => {
 const expense = computed(() =>
   expenses.expenses.find((candidate) => candidate.id === expenseId.value),
 )
+
+const receiptUrl = ref<string | null>(null)
+
+watch(
+  () => expense.value?.receiptId,
+  async (receiptId) => {
+    if (receiptUrl.value) URL.revokeObjectURL(receiptUrl.value)
+    receiptUrl.value = null
+    if (!receiptId) return
+
+    try {
+      receiptUrl.value = URL.createObjectURL(await useApi().blob(`/receipts/${receiptId}`))
+    } catch {
+    }
+  },
+  { immediate: true },
+)
+
+onUnmounted(() => {
+  if (receiptUrl.value) URL.revokeObjectURL(receiptUrl.value)
+})
 
 const group = computed(() => groups.groups.find((candidate) => candidate.id === groupId.value))
 
@@ -114,6 +146,8 @@ async function postComment(): Promise<void> {
   try {
     await expenses.comment(expenseId.value, commentDraft.value, myMemberId.value)
     commentDraft.value = ''
+    await nextTick()
+    fitCommentBox()
   } catch (caught) {
     report(caught, t('Could not post the comment.'))
   }
@@ -192,7 +226,21 @@ async function remove(): Promise<void> {
             · {{ t('estimate, corrected when back online') }}
           </span>
         </p>
-        <p v-if="expense.notes" class="mt-2 text-sm">{{ expense.notes }}</p>
+        <p v-if="expense.notes" class="mt-2 text-sm break-words whitespace-pre-line">{{ expense.notes }}</p>
+        <p v-if="expense.countryCode" data-testid="expense-country" class="mt-2 flex items-center gap-2 text-sm text-[var(--text-muted)]">
+          <CountryFlag :code="expense.countryCode" decorative class="h-3.5 w-5 rounded-sm" />
+          {{ countryName(expense.countryCode, intlLocale) }}
+        </p>
+        <a
+          v-if="receiptUrl"
+          :href="receiptUrl"
+          target="_blank"
+          rel="noopener"
+          data-testid="expense-receipt"
+          class="mt-3 block"
+        >
+          <img :src="receiptUrl" :alt="t('Receipt')" class="max-h-48 rounded-lg border object-contain" style="border-color: var(--border)" />
+        </a>
         <p
           v-if="category"
           data-testid="expense-category"
@@ -264,7 +312,7 @@ async function remove(): Promise<void> {
                 />
                 {{ memberName(comment.authorMemberId) }}
               </span>
-              <span class="block">{{ comment.body }}</span>
+              <span data-testid="comment-body" class="block break-words whitespace-pre-line">{{ comment.body }}</span>
             </span>
             <button
               v-if="comment.authorMemberId === myMemberId"
@@ -277,14 +325,19 @@ async function remove(): Promise<void> {
             </button>
           </li>
         </ul>
-        <form class="flex gap-2" @submit.prevent="postComment">
-          <input
+        <form class="flex items-end gap-2" @submit.prevent="postComment">
+          <textarea
+            ref="commentBox"
             v-model="commentDraft"
-            type="text"
+            data-testid="comment-input"
+            rows="1"
             maxlength="4000"
             :placeholder="t('Add a comment')"
-            class="tap-target flex-1 rounded-lg border bg-[var(--surface)] px-3"
+            class="tap-target max-h-48 min-w-0 flex-1 resize-none rounded-lg border bg-[var(--surface)] px-3 py-2.5"
             style="border-color: var(--border)"
+            @input="fitCommentBox"
+            @keydown.enter.exact.ctrl.prevent="postComment"
+            @keydown.enter.exact.meta.prevent="postComment"
           />
           <button
             type="submit"

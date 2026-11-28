@@ -124,7 +124,7 @@ export interface EnqueueRequest {
 
 const MAX_PULL_PAGES = 50
 
-const FULL_RESYNC_VERSION = '1'
+const FULL_RESYNC_VERSION = '2'
 const FULL_RESYNC_KEY = 'full-resync-version'
 
 function isRefusal(error: unknown): boolean {
@@ -478,9 +478,14 @@ export class SyncEngine {
     }
 
     switch (entry.entityType) {
-      case 'Expense':
-        await db.expenses.put(toLocalExpense(payload, entry))
+      case 'Expense': {
+        const previous = await db.expenses.get(entry.entityId)
+        const expense = toLocalExpense(payload, entry)
+        expense.createdAt =
+          typeof payload.createdAt === 'string' ? payload.createdAt : (previous?.createdAt ?? entry.createdAt)
+        await db.expenses.put(expense)
         break
+      }
       case 'Settlement':
         await db.settlements.put(toLocalSettlement(payload, entry))
         break
@@ -595,6 +600,7 @@ function toLocalExpense(payload: WirePayload, entry: SyncLogEntry): LocalExpense
     receiptId: payload.receiptId ?? null,
     notes: payload.notes ?? null,
     categoryKey: payload.categoryKey ?? null,
+    countryCode: payload.countryCode ?? null,
     payers:
       (payload.payers ?? []).length > 0
         ? payload.payers.map((payer: WirePayload) => ({

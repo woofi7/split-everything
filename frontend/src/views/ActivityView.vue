@@ -175,9 +175,9 @@ async function refresh(): Promise<void> {
     <PullToRefresh ref="pull" @refresh="refresh" />
     <CollapsibleSection
       v-if="settled.length > 0"
-      :title="t('Already settled')"
+      :title="t('Settlements')"
       :count="settled.length"
-      testid="already-settled"
+      testid="settlements"
     >
       <ul class="flex flex-col gap-2 text-sm">
         <li
