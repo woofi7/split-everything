@@ -21,6 +21,7 @@ public class ExpenseConfiguration : IEntityTypeConfiguration<Expense>
         builder.Property(e => e.LastWriterDeviceId).HasMaxLength(64);
         builder.Property(e => e.ImportFingerprint).HasMaxLength(64);
         builder.Property(e => e.CategoryKey).HasMaxLength(48);
+        builder.Property(e => e.CountryCode).HasMaxLength(2);
 
         builder.HasIndex(e => new { e.GroupId, e.SpentAt });
         builder.HasIndex(e => new { e.GroupId, e.ServerSeq });

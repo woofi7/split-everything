@@ -30,6 +30,8 @@ public class Expense : SyncableEntity
 
     public string? CategoryKey { get; set; }
 
+    public string? CountryCode { get; set; }
+
     public Guid? RecurringExpenseId { get; set; }
     public RecurringExpense? RecurringExpense { get; set; }
 

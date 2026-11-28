@@ -11,6 +11,8 @@ public interface IGroupService
 
     Task<GroupDto> SetIgnoredNamesAsync(Guid userId, Guid groupId, SetIgnoredNamesRequest request, CancellationToken ct = default);
 
+    Task<GroupDto> DismissDuplicatesAsync(Guid userId, Guid groupId, DismissDuplicatesRequest request, CancellationToken ct = default);
+
     Task<GroupDto> ArchiveAsync(Guid userId, Guid groupId, CancellationToken ct = default);
     Task<GroupDto> UnarchiveAsync(Guid userId, Guid groupId, CancellationToken ct = default);
 

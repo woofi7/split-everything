@@ -112,12 +112,27 @@ public sealed record ConfirmedStatementRow(
     IReadOnlyList<Expenses.SplitInputDto> Splits,
     string Fingerprint,
     string? Notes,
-    string? CategoryKey = null);
+    string? CategoryKey = null,
+    string? CountryCode = null,
+    DateTimeOffset? OccurredAt = null);
 
 public sealed record StatementCommitRequest(
     IReadOnlyList<ConfirmedStatementRow> Rows,
     bool SkipDuplicates,
     string? SourceLabel);
+
+public sealed record GrabRideDto(
+    string BookingCode,
+    DateOnly LocalDate,
+    DateTimeOffset OccurredAt,
+    string Pickup,
+    string Dropoff,
+    string FleetType,
+    string Currency,
+    decimal Amount,
+    string? CountryCode);
+
+public sealed record GrabStatementDto(IReadOnlyList<GrabRideDto> Rides, int? DeclaredTripCount);
 
 public sealed record DuplicateCheckRequest(IReadOnlyList<string> Fingerprints, Guid? GroupId);
 

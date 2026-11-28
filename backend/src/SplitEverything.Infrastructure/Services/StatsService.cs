@@ -47,6 +47,7 @@ public sealed class StatsService(
                 e.AmountInBaseCurrency,
                 e.PaidByMemberId,
                 e.CategoryKey,
+                e.CountryCode,
                 Payers = e.Payers.Where(y => !y.IsDeleted)
                     .Select(y => new { y.MemberId, y.AmountInBaseCurrency }).ToList(),
                 Splits = e.Splits.Where(s => !s.IsDeleted)
@@ -184,7 +185,19 @@ public sealed class StatsService(
                 .Where(row => row.Amount != 0m)
                 .OrderByDescending(row => row.Amount)
                 .ThenBy(row => row.Key)
-                .ToList());
+                .ToList(),
+            expenses.Any(e => e.CountryCode != null)
+                ? expenses
+                    .GroupBy(e => e.CountryCode)
+                    .Select(g => new CountrySpendDto(
+                        g.Key,
+                        CurrencyPrecision.Round(g.Sum(e => Normalise(e.GroupId, e.AmountInBaseCurrency)), scope.Currency),
+                        g.Count()))
+                    .Where(row => row.Amount != 0m)
+                    .OrderByDescending(row => row.Amount)
+                    .ThenBy(row => row.CountryCode)
+                    .ToList()
+                : null);
     }
 
     private sealed record Scope(List<Guid> GroupIds, Dictionary<Guid, string> GroupCurrencies, string Currency);

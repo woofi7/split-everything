@@ -478,11 +478,12 @@ public sealed class ImportService(
                 SplitType = row.SplitType,
                 Notes = row.Notes,
                 CategoryKey = ExpenseService.CleanCategoryKey(row.CategoryKey),
+                CountryCode = ExpenseService.CleanCountryCode(row.CountryCode),
                 OriginLineageId = group.LineageId,
                 ImportFingerprint = row.Fingerprint,
                 ImportBatchId = batch.Id,
                 Revision = 1,
-                CreatedAt = clock.UtcNow,
+                CreatedAt = row.OccurredAt is { } occurred && occurred <= clock.UtcNow ? occurred.ToUniversalTime() : clock.UtcNow,
                 UpdatedAt = clock.UtcNow
             };
             db.Expenses.Add(expense);
@@ -526,6 +527,8 @@ public sealed class ImportService(
 
         return new ImportCommitResult(batch.Id, groupIds[0], created, 0, skipped, [], warnings);
     }
+
+    public GrabStatementDto ReadGrabStatement(Stream pdf) => Import.GrabStatementReader.Read(pdf);
 
     public async Task<DuplicateCheckResult> CheckDuplicatesAsync(
         Guid userId, DuplicateCheckRequest request, CancellationToken ct = default)

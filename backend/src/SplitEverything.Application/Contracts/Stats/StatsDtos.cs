@@ -15,6 +15,8 @@ public sealed record MemberSpendDto(Guid MemberId, string MemberName, decimal Pa
 
 public sealed record CategorySpendDto(string? Key, decimal Amount, int ExpenseCount);
 
+public sealed record CountrySpendDto(string? CountryCode, decimal Amount, int ExpenseCount);
+
 public sealed record DebtTrendPointDto(DateOnly Bucket, Guid MemberId, string MemberName, decimal Net);
 
 public sealed record StatsQuery(
@@ -35,4 +37,5 @@ public sealed record StatsDashboardDto(
     IReadOnlyList<SpendPointDto> SpendOverTime,
     IReadOnlyList<MemberSpendDto> ByMember,
     IReadOnlyList<DebtTrendPointDto> DebtTrends,
-    IReadOnlyList<CategorySpendDto>? ByCategory = null);
+    IReadOnlyList<CategorySpendDto>? ByCategory = null,
+    IReadOnlyList<CountrySpendDto>? ByCountry = null);

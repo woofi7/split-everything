@@ -50,6 +50,8 @@ public static class SyncPayloads
 
         public string? CategoryKey { get; set; }
 
+        public string? CountryCode { get; set; }
+
         public List<SplitPayload> Splits { get; set; } = [];
         public List<ItemPayload> Items { get; set; } = [];
 

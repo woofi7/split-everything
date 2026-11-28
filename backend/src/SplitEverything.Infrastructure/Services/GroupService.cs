@@ -125,7 +125,72 @@ public sealed class GroupService(
             group.DefaultSplitType,
             ReadDefaultSplitValues(group.DefaultSplitValuesJson),
             ReadIgnoredNamePatterns(group.IgnoredNamePatternsJson),
-            group.ThemeName);
+            group.ThemeName,
+            ReadStringList(group.OptionalFieldsJson),
+            ReadStringList(group.DismissedDuplicatesJson));
+    }
+
+    public static readonly IReadOnlySet<string> KnownOptionalFields = new HashSet<string> { "country" };
+
+    private static IReadOnlyList<string>? ReadStringList(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return null;
+
+        try
+        {
+            var parsed = JsonSerializer.Deserialize<List<string>>(json);
+            return parsed is { Count: > 0 } ? parsed : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
+    private static string? BuildOptionalFields(IReadOnlyList<string> fields)
+    {
+        var cleaned = fields
+            .Select(field => field.Trim().ToLowerInvariant())
+            .Where(field => field.Length > 0)
+            .Distinct()
+            .ToList();
+
+        var unknown = cleaned.FirstOrDefault(field => !KnownOptionalFields.Contains(field));
+        if (unknown is not null) throw new ValidationException($"{unknown} is not an optional field.");
+
+        return cleaned.Count == 0 ? null : JsonSerializer.Serialize(cleaned);
+    }
+
+    public async Task<GroupDto> DismissDuplicatesAsync(
+        Guid userId, Guid groupId, DismissDuplicatesRequest request, CancellationToken ct = default)
+    {
+        const int MaxDismissed = 2000;
+
+        await GroupAccess.RequireMemberAsync(db, userId, groupId, ct);
+        var group = await GroupAccess.RequireGroupAsync(db, groupId, ct);
+        GroupAccess.RequireWritable(group);
+
+        var ids = request.ExpenseIds.Distinct().OrderBy(id => id).ToList();
+        if (ids.Count < 2) throw new ValidationException("Pick at least two expenses that are not duplicates.");
+
+        var inGroup = await db.Expenses.CountAsync(e => e.GroupId == groupId && ids.Contains(e.Id), ct);
+        if (inGroup != ids.Count) throw new ValidationException("Those expenses are not all in this group.");
+
+        var dismissed = (ReadStringList(group.DismissedDuplicatesJson) ?? []).ToList();
+        for (var left = 0; left < ids.Count; left++)
+        for (var right = left + 1; right < ids.Count; right++)
+        {
+            var key = $"{ids[left]:N}|{ids[right]:N}";
+            if (!dismissed.Contains(key)) dismissed.Add(key);
+        }
+
+        if (dismissed.Count > MaxDismissed) dismissed = dismissed[^MaxDismissed..];
+        group.DismissedDuplicatesJson = JsonSerializer.Serialize(dismissed);
+
+        await db.SaveChangesAsync(ct);
+        db.ChangeTracker.Clear();
+
+        return await GetAsync(userId, groupId, ct);
     }
 
     internal static IReadOnlyList<string>? ReadIgnoredNamePatterns(string? json)
@@ -235,6 +300,9 @@ public sealed class GroupService(
 
         if (request.IgnoredNamePatterns is { } patterns)
             group.IgnoredNamePatternsJson = BuildIgnoredNamePatterns(patterns);
+
+        if (request.OptionalFields is { } optionalFields)
+            group.OptionalFieldsJson = BuildOptionalFields(optionalFields);
 
         await writer.RecordAsync(group, SyncEntityType.Group, groupId, SyncOperation.Update,
             DeviceFor(userId), userId, GroupPayload(group), ct: ct);
@@ -808,6 +876,7 @@ public sealed class GroupService(
         DefaultSplitType = (int)group.DefaultSplitType,
         group.DefaultSplitValuesJson,
         group.IgnoredNamePatternsJson,
+        group.OptionalFieldsJson,
         group.IsDeleted
     };
 

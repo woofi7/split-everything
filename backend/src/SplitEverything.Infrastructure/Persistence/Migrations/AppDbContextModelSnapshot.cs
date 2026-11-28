@@ -241,6 +241,11 @@ namespace SplitEverything.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(48)")
                         .HasColumnName("category_key");
 
+                    b.Property<string>("CountryCode")
+                        .HasMaxLength(2)
+                        .HasColumnType("character varying(2)")
+                        .HasColumnName("country_code");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
@@ -814,6 +819,10 @@ namespace SplitEverything.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(2000)")
                         .HasColumnName("description");
 
+                    b.Property<string>("DismissedDuplicatesJson")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("dismissed_duplicates_json");
+
                     b.Property<string>("IconName")
                         .HasMaxLength(48)
                         .HasColumnType("character varying(48)")
@@ -845,6 +854,10 @@ namespace SplitEverything.Infrastructure.Persistence.Migrations
                         .HasMaxLength(120)
                         .HasColumnType("character varying(120)")
                         .HasColumnName("name");
+
+                    b.Property<string>("OptionalFieldsJson")
+                        .HasColumnType("jsonb")
+                        .HasColumnName("optional_fields_json");
 
                     b.Property<long>("SequenceCounter")
                         .HasColumnType("bigint")

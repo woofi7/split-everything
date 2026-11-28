@@ -16,7 +16,8 @@ public sealed record UpdateGroupRequest(
     SplitType? DefaultSplitType = null,
     IReadOnlyDictionary<Guid, decimal>? DefaultSplitValues = null,
     IReadOnlyList<string>? IgnoredNamePatterns = null,
-    string? ThemeName = null);
+    string? ThemeName = null,
+    IReadOnlyList<string>? OptionalFields = null);
 
 public sealed record GroupMemberDto(
     Guid Id,
@@ -30,6 +31,8 @@ public sealed record GroupMemberDto(
     string? ColorHex = null);
 
 public sealed record SetIgnoredNamesRequest(IReadOnlyList<string> Patterns);
+
+public sealed record DismissDuplicatesRequest(IReadOnlyList<Guid> ExpenseIds);
 
 public sealed record SetMemberColorRequest(string ColorHex);
 
@@ -52,7 +55,9 @@ public sealed record GroupDto(
     SplitType DefaultSplitType = SplitType.Equal,
     IReadOnlyDictionary<Guid, decimal>? DefaultSplitValues = null,
     IReadOnlyList<string>? IgnoredNamePatterns = null,
-    string? ThemeName = null);
+    string? ThemeName = null,
+    IReadOnlyList<string>? OptionalFields = null,
+    IReadOnlyList<string>? DismissedDuplicates = null);
 
 public sealed record GroupSummaryDto(
     Guid Id, string Name, string BaseCurrency, string? IconName, string ColorHex,

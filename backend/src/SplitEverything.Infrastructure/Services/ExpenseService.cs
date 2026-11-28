@@ -64,6 +64,7 @@ public sealed class ExpenseService(
             ReceiptId = request.ReceiptId,
             Notes = request.Notes?.Trim(),
             CategoryKey = CleanCategoryKey(request.CategoryKey),
+            CountryCode = CleanCountryCode(request.CountryCode),
             OriginLineageId = group.LineageId,
             ImportFingerprint = request.ImportFingerprint,
             ImportBatchId = request.ImportBatchId,
@@ -225,6 +226,13 @@ public sealed class ExpenseService(
             var wanted = CleanCategoryKey(request.CategoryKey);
             if (wanted != expense.CategoryKey) changes.Add("category");
             expense.CategoryKey = wanted;
+        }
+
+        if (request.CountryCode is not null)
+        {
+            var country = CleanCountryCode(request.CountryCode);
+            if (country != expense.CountryCode) changes.Add("country");
+            expense.CountryCode = country;
         }
 
         var splitType = request.SplitType ?? expense.SplitType;
@@ -395,7 +403,7 @@ public sealed class ExpenseService(
 
         await BroadcastAsync(expense.GroupId, comment.Id, SyncEntityType.ExpenseComment, seq, commentClock, deviceId, ct);
         await push.SendToGroupAsync(expense.GroupId, new PushMessage(
-            group.Name, $"{actor.DisplayName}: {Truncate(body, 80)}",
+            group.Name, $"{actor.DisplayName}: {Truncate(string.Join(' ', body.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)), 80)}",
             $"/groups/{expense.GroupId}/expenses/{expense.Id}"), userId, ct);
 
         var saved = await db.ExpenseComments.FirstAsync(c => c.Id == comment.Id, ct);
@@ -868,7 +876,8 @@ public sealed class ExpenseService(
             expense.Clock.Counters,
             expense.ServerSeq,
             expense.CreatedAt, expense.UpdatedAt,
-            expense.CategoryKey);
+            expense.CategoryKey,
+            expense.CountryCode);
     }
 
     private async Task<CommentDto> MapCommentAsync(ExpenseComment comment, CancellationToken ct)
@@ -881,6 +890,17 @@ public sealed class ExpenseService(
         return new CommentDto(comment.Id, comment.ExpenseId, comment.AuthorMemberId,
             author?.DisplayName ?? "Unknown", author?.Avatar, comment.ParentCommentId,
             comment.Body, comment.CreatedAt, comment.EditedAt, []);
+    }
+
+    internal static string? CleanCountryCode(string? code)
+    {
+        if (string.IsNullOrWhiteSpace(code)) return null;
+
+        var trimmed = code.Trim().ToUpperInvariant();
+        if (trimmed.Length != 2 || !trimmed.All(char.IsAsciiLetterUpper))
+            throw new ValidationException("A country is a two-letter code, such as TH.");
+
+        return trimmed;
     }
 
     internal static string? CleanCategoryKey(string? key)
@@ -896,7 +916,8 @@ public sealed class ExpenseService(
         expense.Id, expense.GroupId, expense.PaidByMemberId, expense.Description,
         expense.Amount, expense.Currency, expense.AmountInBaseCurrency, expense.ExchangeRate,
         expense.SpentAt, SplitType = (int)expense.SplitType,
-        expense.ReceiptId, expense.Notes, expense.CategoryKey, expense.Revision, expense.IsDeleted,
+        expense.ReceiptId, expense.Notes, expense.CategoryKey, expense.CountryCode, expense.Revision, expense.IsDeleted,
+        expense.CreatedAt,
         expense.OriginGroupId, expense.OriginLineageId,
         Payers = expense.Payers.Where(y => !y.IsDeleted)
             .Select(y => new { y.MemberId, y.Amount, y.AmountInBaseCurrency })

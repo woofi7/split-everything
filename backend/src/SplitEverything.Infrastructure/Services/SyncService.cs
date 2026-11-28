@@ -317,6 +317,7 @@ public sealed class SyncService(
         var stored = await db.Expenses
             .Include(e => e.Payers)
             .Include(e => e.Splits)
+            .Include(e => e.Items).ThenInclude(i => i.Shares)
             .FirstOrDefaultAsync(e => e.Id == operation.EntityId, ct);
 
         var incomingClock = VectorClock.From(operation.VectorClock);
@@ -405,6 +406,7 @@ public sealed class SyncService(
         stored.ReceiptId = payload.ReceiptId;
         stored.Notes = payload.Notes?.Trim();
         stored.CategoryKey = ExpenseService.CleanCategoryKey(payload.CategoryKey);
+        stored.CountryCode = ReadCountry(payload.CountryCode);
         stored.IsDeleted = false;
         stored.DeletedAt = null;
         stored.Revision = isNew ? 1 : stored.Revision + 1;
@@ -413,6 +415,7 @@ public sealed class SyncService(
 
         ApplyPayers(stored, payload);
         ApplySplits(stored, payload);
+        ApplyItems(stored, payload, members);
 
         var seq = await writer.RecordAsync(stored, SyncEntityType.Expense, operation.GroupId,
             isNew ? SyncOperation.Create : SyncOperation.Update, deviceId, userId,
@@ -556,6 +559,59 @@ public sealed class SyncService(
                 .OrderByDescending(y => y.Amount)
                 .ThenBy(y => y.MemberId)
                 .First().MemberId;
+        }
+    }
+
+    private static string? ReadCountry(string? code)
+    {
+        try
+        {
+            return ExpenseService.CleanCountryCode(code);
+        }
+        catch (ValidationException)
+        {
+            return null;
+        }
+    }
+
+    private void ApplyItems(Expense expense, SyncPayloads.ExpensePayload payload, HashSet<Guid> members)
+    {
+        foreach (var item in expense.Items.ToList())
+        {
+            db.ExpenseItemShares.RemoveRange(item.Shares);
+            db.ExpenseItems.Remove(item);
+            expense.Items.Remove(item);
+        }
+
+        var order = 0;
+        foreach (var incoming in payload.Items)
+        {
+            var description = incoming.Description.Trim();
+            if (description.Length == 0) continue;
+
+            var item = new ExpenseItem
+            {
+                ExpenseId = expense.Id,
+                GroupId = expense.GroupId,
+                Description = description.Length > 300 ? description[..300] : description,
+                Amount = incoming.Amount,
+                Quantity = Math.Max(1, incoming.Quantity),
+                SortOrder = incoming.SortOrder == 0 ? order : incoming.SortOrder,
+                Clock = expense.Clock,
+                CreatedAt = clock.UtcNow,
+                UpdatedAt = clock.UtcNow
+            };
+            order++;
+
+            db.ExpenseItems.Add(item);
+            if (!expense.Items.Contains(item)) expense.Items.Add(item);
+
+            foreach (var memberId in incoming.Members.Distinct().Where(members.Contains))
+            {
+                var share = new ExpenseItemShare { ExpenseItemId = item.Id, MemberId = memberId };
+                db.ExpenseItemShares.Add(share);
+                if (!item.Shares.Contains(share)) item.Shares.Add(share);
+            }
         }
     }
 

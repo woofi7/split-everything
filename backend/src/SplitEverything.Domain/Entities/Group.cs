@@ -20,6 +20,10 @@ public class Group : SyncableEntity
 
     public string? IgnoredNamePatternsJson { get; set; }
 
+    public string? OptionalFieldsJson { get; set; }
+
+    public string? DismissedDuplicatesJson { get; set; }
+
     public bool IsArchived { get; set; }
     public DateTimeOffset? ArchivedAt { get; set; }
 

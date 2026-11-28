@@ -62,6 +62,11 @@ public sealed class GroupsController(
         Guid groupId, SetIgnoredNamesRequest request, CancellationToken ct)
         => Ok(await groups.SetIgnoredNamesAsync(UserId, groupId, request, ct));
 
+    [HttpPost("{groupId:guid}/dismissed-duplicates")]
+    public async Task<ActionResult<GroupDto>> DismissDuplicates(
+        Guid groupId, DismissDuplicatesRequest request, CancellationToken ct)
+        => Ok(await groups.DismissDuplicatesAsync(UserId, groupId, request, ct));
+
     [HttpPatch("{groupId:guid}/members/{memberId:guid}/color")]
     public async Task<ActionResult<GroupMemberDto>> SetMemberColor(
         Guid groupId, Guid memberId, SetMemberColorRequest request, CancellationToken ct)

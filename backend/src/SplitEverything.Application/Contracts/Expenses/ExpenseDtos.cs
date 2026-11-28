@@ -30,7 +30,8 @@ Guid? ClientId,
     string? ImportFingerprint,
     Guid? ImportBatchId,
     IReadOnlyList<PayerInputDto>? Payers = null,
-    string? CategoryKey = null);
+    string? CategoryKey = null,
+    string? CountryCode = null);
 
 public sealed record UpdateExpenseRequest(
     Guid? PaidByMemberId,
@@ -45,7 +46,8 @@ public sealed record UpdateExpenseRequest(
     string? Notes,
 IReadOnlyDictionary<string, long>? BaseVectorClock,
     IReadOnlyList<PayerInputDto>? Payers = null,
-    string? CategoryKey = null);
+    string? CategoryKey = null,
+    string? CountryCode = null);
 
 public sealed record ExpenseSplitDto(Guid MemberId, string MemberName, decimal Amount, decimal AmountInBaseCurrency, decimal? InputValue);
 
@@ -74,7 +76,8 @@ public sealed record ExpenseDto(
     long ServerSeq,
     DateTimeOffset CreatedAt,
     DateTimeOffset UpdatedAt,
-    string? CategoryKey = null);
+    string? CategoryKey = null,
+    string? CountryCode = null);
 
 public sealed record ExpenseRevisionDto(
     Guid Id, int Revision, Guid? EditedByUserId, string? EditedByName,
