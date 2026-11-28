@@ -105,20 +105,71 @@ describe('searching the expenses', () => {
     testExpense({ id: `taxi-${index}`, description: `Taxi ${index}`, spentAt: at(today), createdAt: `${today}T0${index % 10}:00:00Z` }),
   )
 
-  it('matches fuzzily and marks the letters that matched', async () => {
+  const openSearch = async (wrapper: Awaited<ReturnType<typeof mount>>['wrapper']) => {
+    await wrapper.find('[data-testid="open-search"]').trigger('click')
+    await settle(1)
+  }
+
+  const inSearch = (wrapper: Awaited<ReturnType<typeof mount>>['wrapper']) =>
+    order(wrapper as never, '[data-testid="search-results"] [data-testid="expense-card"]')
+
+  it('is a button by the Expenses title, with no search box until it is pressed', async () => {
+    const { wrapper } = await mount([testExpense({ spentAt: at(today) })])
+
+    expect(wrapper.find('[data-testid="open-search"]').exists()).toBe(true)
+    expect(wrapper.find('[data-testid="expense-search"]').exists()).toBe(false)
+    expect(wrapper.find('[data-testid="search-overlay"]').exists()).toBe(false)
+  })
+
+  it('has nothing to search when the group has no expenses', async () => {
+    const { wrapper } = await mount([])
+
+    expect(wrapper.find('[data-testid="open-search"]').exists()).toBe(false)
+  })
+
+  it('opens over the screen showing every expense, newest first, then narrows as you type', async () => {
     const { wrapper } = await mount([
       testExpense({ id: 'dinner', description: 'Dinner', amount: 60, spentAt: at(today) }),
       testExpense({ id: 'cafe', description: 'Café', amount: 4.5, amountInBaseCurrency: 4.5, spentAt: '2024-03-02T12:00:00Z', paidByMemberId: BOB }),
     ])
+    await openSearch(wrapper)
+
+    const overlay = wrapper.find('[data-testid="search-overlay"]')
+    expect(overlay.classes()).toEqual(expect.arrayContaining(['fixed', 'inset-0']))
+    expect(inSearch(wrapper)).toEqual(['dinner', 'cafe'])
+    expect(overlay.text()).toContain('2 expenses found')
 
     await wrapper.find('[data-testid="expense-search"]').setValue('cafe')
-    expect(order(wrapper)[0]).toBe('cafe')
-    const marks = wrapper.findAll('[data-expense-id="cafe"] [data-testid="search-highlight"]').map((mark) => mark.text())
+    expect(inSearch(wrapper)).toEqual(['cafe'])
+    const marks = wrapper.findAll('[data-testid="search-results"] [data-expense-id="cafe"] [data-testid="search-highlight"]').map((mark) => mark.text())
     expect(marks.join('')).toBe('Café')
-    expect(wrapper.find('[data-testid="search-results"]').text()).toContain('2024')
+    const narrowed = wrapper.find('[data-testid="search-overlay"]').text()
+    expect(narrowed).toContain('1 expense found')
+    expect(narrowed).toContain('2024')
+  })
 
-    await wrapper.find('[data-testid="clear-search"]').trigger('click')
-    expect(wrapper.find('[data-testid="search-results"]').exists()).toBe(false)
+  it('closes with its button or Escape, and starts over the next time', async () => {
+    const { wrapper } = await mount([testExpense({ id: 'dinner', description: 'Dinner', spentAt: at(today) })])
+
+    await openSearch(wrapper)
+    await wrapper.find('[data-testid="expense-search"]').setValue('zzz')
+    await wrapper.find('[data-testid="close-search"]').trigger('click')
+    expect(wrapper.find('[data-testid="search-overlay"]').exists()).toBe(false)
+
+    await openSearch(wrapper)
+    expect((wrapper.find('[data-testid="expense-search"]').element as HTMLInputElement).value).toBe('')
+    expect(inSearch(wrapper)).toEqual(['dinner'])
+
+    await wrapper.find('[data-testid="expense-search"]').trigger('keydown', { key: 'Escape' })
+    expect(wrapper.find('[data-testid="search-overlay"]').exists()).toBe(false)
+  })
+
+  it('closes when an expense is picked from it', async () => {
+    const { wrapper } = await mount([testExpense({ id: 'dinner', description: 'Dinner', spentAt: at(today) })])
+    await openSearch(wrapper)
+
+    await wrapper.find('[data-testid="search-results"] li').trigger('click')
+    expect(wrapper.find('[data-testid="search-overlay"]').exists()).toBe(false)
   })
 
   it('finds by price, category and country, and shows what matched under the name', async () => {
@@ -126,11 +177,12 @@ describe('searching the expenses', () => {
       testExpense({ id: 'ride', description: 'Ride', amount: 36, amountInBaseCurrency: 36, categoryKey: 'transport', countryCode: 'TH', spentAt: at(today) }),
       testExpense({ id: 'other', description: 'Other', amount: 12, amountInBaseCurrency: 12, spentAt: at(today) }),
     ])
+    await openSearch(wrapper)
 
     for (const [query, line] of [['thailand', 'Thailand'], ['36.00', '36.00 CAD']] as const) {
       await wrapper.find('[data-testid="expense-search"]').setValue(query)
-      expect(order(wrapper)[0]).toBe('ride')
-      expect(wrapper.find('[data-expense-id="ride"] [data-testid="search-match"]').text()).toBe(line)
+      expect(inSearch(wrapper)[0]).toBe('ride')
+      expect(wrapper.find('[data-testid="search-results"] [data-expense-id="ride"] [data-testid="search-match"]').text()).toBe(line)
     }
   })
 
@@ -139,21 +191,25 @@ describe('searching the expenses', () => {
       testExpense({ id: 'old', description: 'Old', spentAt: '2024-03-02T12:00:00Z' }),
       testExpense({ id: 'new', description: 'New', spentAt: at(today) }),
     ])
+    await openSearch(wrapper)
 
     await wrapper.find('[data-testid="expense-search"]').setValue('march 2 2024')
-    expect(order(wrapper)[0]).toBe('old')
-    expect(wrapper.find('[data-expense-id="old"] [data-testid="search-match"]').text()).toBe('March 2, 2024')
+    expect(inSearch(wrapper)[0]).toBe('old')
+    expect(wrapper.find('[data-testid="search-results"] [data-expense-id="old"] [data-testid="search-match"]').text()).toBe('March 2, 2024')
   })
 
-  it('pages long results', async () => {
+  it('pages long lists', async () => {
     const { wrapper } = await mount(many)
+    await openSearch(wrapper)
 
-    await wrapper.find('[data-testid="expense-search"]').setValue('taxi')
     expect(wrapper.findAll('[data-testid="search-results"] [data-testid="expense-card"]')).toHaveLength(50)
     expect(wrapper.find('[data-testid="search-results"]').text()).toContain('60 expenses found')
 
     const more = wrapper.findAll('[data-testid="search-results"] button').find((button) => button.text().includes('Show more'))
     await more!.trigger('click')
     expect(wrapper.findAll('[data-testid="search-results"] [data-testid="expense-card"]')).toHaveLength(60)
+
+    await wrapper.find('[data-testid="expense-search"]').setValue('taxi 1')
+    expect(wrapper.findAll('[data-testid="search-results"] [data-testid="expense-card"]').length).toBeLessThanOrEqual(50)
   })
 })

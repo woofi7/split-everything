@@ -535,7 +535,7 @@ export const fr: Record<string, string> = {
   'Used in this group': 'Utilisés dans ce groupe',
   'Country': 'Pays',
   'Search expenses': 'Chercher une dépense',
-  'Clear the search': 'Effacer la recherche',
+  'Close the search': 'Fermer la recherche',
   '1 expense found': '1 dépense trouvée',
   '{count} expenses found': '{count} dépenses trouvées',
   'Show more ({count} left)': 'Afficher plus ({count} restantes)',

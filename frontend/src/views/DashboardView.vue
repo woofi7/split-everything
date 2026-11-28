@@ -76,10 +76,22 @@ const waitingExpenses = computed(() => groupExpenses.value.filter(isWaiting))
 const listedExpenses = computed(() => groupExpenses.value.filter((expense) => !isWaiting(expense)))
 
 const searchQuery = ref('')
-const isSearching = computed(() => searchQuery.value.trim().length > 0)
+const isSearchOpen = ref(false)
+const searchBox = useTemplateRef<HTMLInputElement>('searchBox')
+
+async function openSearch(): Promise<void> {
+  isSearchOpen.value = true
+  await nextTick()
+  searchBox.value?.focus()
+}
+
+function closeSearch(): void {
+  isSearchOpen.value = false
+  searchQuery.value = ''
+}
 
 const searchResults = computed(() =>
-  isSearching.value
+  isSearchOpen.value
     ? searchExpenses(searchQuery.value, groupExpenses.value, {
         categoryName: (expense) => categoryOf(expense)?.name,
         peopleNames: (expense) => [
@@ -287,6 +299,7 @@ watch(sentinel, (element) => {
 })
 
 watch(() => group.value?.id, () => {
+  closeSearch()
   visibleCount.value = EXPENSE_PAGE
   openMonths.value = null
 })
@@ -573,8 +586,21 @@ async function refresh(): Promise<void> {
           </section>
         </aside>
         <section class="lg:col-start-1 lg:row-start-1">
-          <div class="mb-2 flex items-baseline justify-between gap-3">
-            <h2 class="text-sm font-medium text-[var(--text-muted)]">{{ t('Expenses') }}</h2>
+          <div class="mb-2 flex items-center justify-between gap-3">
+            <span class="flex items-center gap-1">
+              <button
+                v-if="groupExpenses.length > 0"
+                type="button"
+                data-testid="open-search"
+                class="btn btn-press btn-quiet -ml-2 min-h-0 shrink-0 p-2"
+                :aria-label="t('Search expenses')"
+                :title="t('Search expenses')"
+                @click="openSearch"
+              >
+                <FontAwesomeIcon :icon="faMagnifyingGlass" class="h-3.5 w-3.5 text-[var(--text-muted)]" aria-hidden="true" />
+              </button>
+              <h2 class="text-sm font-medium text-[var(--text-muted)]">{{ t('Expenses') }}</h2>
+            </span>
             <p
               v-if="groupExpenses.length > 0"
               class="relative shrink-0 text-right"
@@ -617,181 +643,127 @@ async function refresh(): Promise<void> {
               </span>
             </p>
           </div>
-          <label
-            v-if="groupExpenses.length > 0"
-            class="mb-3 flex items-center gap-2 rounded-lg border bg-[var(--surface-sunken)] px-3"
-            style="border-color: var(--border)"
-          >
-            <FontAwesomeIcon :icon="faMagnifyingGlass" class="h-3.5 w-3.5 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
-            <input
-              v-model="searchQuery"
-              type="search"
-              data-testid="expense-search"
-              enterkeyhint="search"
-              :placeholder="t('Search expenses')"
-              :aria-label="t('Search expenses')"
-              class="tap-target min-w-0 flex-1 bg-transparent outline-none"
-            />
-            <button
-              v-if="isSearching"
-              type="button"
-              data-testid="clear-search"
-              class="btn btn-press btn-quiet min-h-0 shrink-0 px-2 py-1"
-              :aria-label="t('Clear the search')"
-              @click="searchQuery = ''"
-            >
-              <FontAwesomeIcon :icon="faXmark" class="h-3.5 w-3.5" />
-            </button>
-          </label>
-          <section v-if="isSearching" data-testid="search-results">
-            <p class="mb-2 text-xs text-[var(--text-muted)]">
-              {{ searchResults.length === 1
-                ? t('1 expense found')
-                : t('{count} expenses found', { count: searchResults.length }) }}
-            </p>
+          <section v-if="waitingExpenses.length > 0" data-testid="waiting-expenses" class="mb-3">
+            <h3 class="mb-2 px-1 text-xs font-medium text-[var(--text-muted)]">{{ t('Waiting to sync') }}</h3>
             <ul class="flex flex-col gap-2">
-              <li v-for="result in searchResults.slice(0, searchLimit)" :key="result.expense.id">
+              <li v-for="expense in waitingExpenses" :key="expense.id">
                 <ExpenseCard
-                  :expense="result.expense"
-                  :match="result"
+                  :expense="expense"
                   :group-id="group.id"
                   :currency="currency"
-                  :colour="colourOf(result.expense.paidByMemberId)"
-                  :category="categoryOf(result.expense)"
+                  :colour="colourOf(expense.paidByMemberId)"
+                  :category="categoryOf(expense)"
                   :member-name="memberName"
-                  :with-year="isOtherYear(result.expense)"
+                  :highlighted="justAdded === expense.id"
+                  :with-year="isOtherYear(expense)"
                 />
               </li>
             </ul>
-            <div v-if="searchResults.length > searchLimit" class="flex justify-center py-4">
-              <button type="button" class="btn btn-press btn-quiet text-xs" @click="searchLimit += SEARCH_PAGE">
-                {{ t('Show more ({count} left)', { count: searchResults.length - searchLimit }) }}
-              </button>
-            </div>
           </section>
-          <template v-else>
-            <section v-if="waitingExpenses.length > 0" data-testid="waiting-expenses" class="mb-3">
-              <h3 class="mb-2 px-1 text-xs font-medium text-[var(--text-muted)]">{{ t('Waiting to sync') }}</h3>
-              <ul class="flex flex-col gap-2">
-                <li v-for="expense in waitingExpenses" :key="expense.id">
-                  <ExpenseCard
-                    :expense="expense"
-                    :group-id="group.id"
-                    :currency="currency"
-                    :colour="colourOf(expense.paidByMemberId)"
-                    :category="categoryOf(expense)"
-                    :member-name="memberName"
-                    :highlighted="justAdded === expense.id"
-                    :with-year="isOtherYear(expense)"
+          <ul v-if="expenseMonths.length > 0" class="flex flex-col gap-3">
+            <li v-for="month in expenseMonths" :key="month.key">
+              <div class="flex w-full items-center gap-2">
+                <button
+                  type="button"
+                  data-testid="month-toggle"
+                  class="flex min-w-0 flex-1 items-center gap-2 rounded-lg px-1 py-1.5 text-left"
+                  :aria-expanded="isMonthOpen(month.key)"
+                  @click="toggleMonth(month.key)"
+                >
+                  <FontAwesomeIcon
+                    :icon="faChevronRight"
+                    class="h-3 w-3 shrink-0 text-[var(--text-muted)] transition-transform"
+                    :class="isMonthOpen(month.key) ? 'rotate-90' : ''"
+                    aria-hidden="true"
                   />
-                </li>
-              </ul>
-            </section>
-            <ul v-if="expenseMonths.length > 0" class="flex flex-col gap-3">
-              <li v-for="month in expenseMonths" :key="month.key">
-                <div class="flex w-full items-center gap-2">
+                  <span class="min-w-0 flex-1 truncate text-sm font-medium">{{ month.label }}</span>
+                  <span class="shrink-0 text-xs text-[var(--text-muted)]">{{ month.count }}</span>
+                </button>
+                <span
+                  class="relative shrink-0 pr-1 text-right"
+                  data-testid="month-total-zone"
+                  @mouseenter="pointAt(month.key)"
+                  @mouseleave="pointAway"
+                >
                   <button
+                    v-if="month.leftOut"
                     type="button"
-                    data-testid="month-toggle"
-                    class="flex min-w-0 flex-1 items-center gap-2 rounded-lg px-1 py-1.5 text-left"
-                    :aria-expanded="isMonthOpen(month.key)"
-                    @click="toggleMonth(month.key)"
+                    data-testid="month-total"
+                    class="block text-sm tabular-nums text-[var(--text-muted)]"
+                    :aria-label="t('{amount} in all, with what is left out', {
+                      amount: formatMoney(inAll(month.total, month.leftOut), currency),
+                    })"
+                    @click="toggleTotal(month.key)"
                   >
-                    <FontAwesomeIcon
-                      :icon="faChevronRight"
-                      class="h-3 w-3 shrink-0 text-[var(--text-muted)] transition-transform"
-                      :class="isMonthOpen(month.key) ? 'rotate-90' : ''"
+                    {{ formatMoney(month.total, currency) }}<span
+                      class="text-accent"
                       aria-hidden="true"
-                    />
-                    <span class="min-w-0 flex-1 truncate text-sm font-medium">{{ month.label }}</span>
-                    <span class="shrink-0 text-xs text-[var(--text-muted)]">{{ month.count }}</span>
+                    >*</span>
                   </button>
                   <span
-                    class="relative shrink-0 pr-1 text-right"
-                    data-testid="month-total-zone"
-                    @mouseenter="pointAt(month.key)"
-                    @mouseleave="pointAway"
+                    v-else
+                    data-testid="month-total"
+                    class="block text-sm tabular-nums text-[var(--text-muted)]"
                   >
-                    <button
-                      v-if="month.leftOut"
-                      type="button"
-                      data-testid="month-total"
-                      class="block text-sm tabular-nums text-[var(--text-muted)]"
-                      :aria-label="t('{amount} in all, with what is left out', {
+                    {{ formatMoney(month.total, currency) }}
+                  </span>
+                  <span
+                    v-if="month.leftOut && isRevealed(month.key)"
+                    data-testid="month-left-out"
+                    class="absolute top-full right-1 z-10 mt-0.5 max-w-52 rounded-md border px-2 py-1 text-right text-[0.7rem] tabular-nums shadow-sm"
+                    style="background: var(--surface-raised); border-color: var(--border)"
+                  >
+                    <span class="block whitespace-nowrap">
+                      {{ t('{amount} in all', {
                         amount: formatMoney(inAll(month.total, month.leftOut), currency),
-                      })"
-                      @click="toggleTotal(month.key)"
-                    >
-                      {{ formatMoney(month.total, currency) }}<span
-                        class="text-accent"
-                        aria-hidden="true"
-                      >*</span>
-                    </button>
-                    <span
-                      v-else
-                      data-testid="month-total"
-                      class="block text-sm tabular-nums text-[var(--text-muted)]"
-                    >
-                      {{ formatMoney(month.total, currency) }}
+                      }) }}
                     </span>
-                    <span
-                      v-if="month.leftOut && isRevealed(month.key)"
-                      data-testid="month-left-out"
-                      class="absolute top-full right-1 z-10 mt-0.5 max-w-52 rounded-md border px-2 py-1 text-right text-[0.7rem] tabular-nums shadow-sm"
-                      style="background: var(--surface-raised); border-color: var(--border)"
-                    >
-                      <span class="block whitespace-nowrap">
-                        {{ t('{amount} in all', {
-                          amount: formatMoney(inAll(month.total, month.leftOut), currency),
-                        }) }}
-                      </span>
-                      <span v-if="leftOutNames" class="block text-[var(--text-muted)]">
-                        {{ t('excluding {names}', { names: leftOutNames }) }}
-                      </span>
+                    <span v-if="leftOutNames" class="block text-[var(--text-muted)]">
+                      {{ t('excluding {names}', { names: leftOutNames }) }}
                     </span>
                   </span>
-                </div>
-                <MonthRecap
-                  v-if="isMonthOpen(month.key) && recaps.get(month.key)"
-                  :summary="recaps.get(month.key)!"
-                  :currency="currency"
-                  :name-of="memberName"
-                />
-                <ul v-if="isMonthOpen(month.key)" class="mt-2 flex flex-col gap-2">
-                  <template v-for="expense in month.expenses" :key="expense.id">
-                    <li v-if="visibleIds.has(expense.id)">
-                      <ExpenseCard
-                        :expense="expense"
-                        :group-id="group.id"
-                        :currency="currency"
-                        :colour="colourOf(expense.paidByMemberId)"
-                        :category="categoryOf(expense)"
-                        :member-name="memberName"
-                        :highlighted="justAdded === expense.id"
-                      />
-                    </li>
-                  </template>
-                </ul>
-              </li>
-            </ul>
-            <p v-else-if="waitingExpenses.length === 0" class="surface-card p-6 text-center text-sm text-[var(--text-muted)]">{{ t('No expenses yet. Add the first one with the button below.') }}
-            </p>
-            <div
-              v-if="hasMoreExpenses"
-              ref="sentinel"
-              data-testid="expenses-sentinel"
-              class="flex flex-col items-center gap-2 py-4"
+                </span>
+              </div>
+              <MonthRecap
+                v-if="isMonthOpen(month.key) && recaps.get(month.key)"
+                :summary="recaps.get(month.key)!"
+                :currency="currency"
+                :name-of="memberName"
+              />
+              <ul v-if="isMonthOpen(month.key)" class="mt-2 flex flex-col gap-2">
+                <template v-for="expense in month.expenses" :key="expense.id">
+                  <li v-if="visibleIds.has(expense.id)">
+                    <ExpenseCard
+                      :expense="expense"
+                      :group-id="group.id"
+                      :currency="currency"
+                      :colour="colourOf(expense.paidByMemberId)"
+                      :category="categoryOf(expense)"
+                      :member-name="memberName"
+                      :highlighted="justAdded === expense.id"
+                    />
+                  </li>
+                </template>
+              </ul>
+            </li>
+          </ul>
+          <p v-else-if="waitingExpenses.length === 0" class="surface-card p-6 text-center text-sm text-[var(--text-muted)]">{{ t('No expenses yet. Add the first one with the button below.') }}
+          </p>
+          <div
+            v-if="hasMoreExpenses"
+            ref="sentinel"
+            data-testid="expenses-sentinel"
+            class="flex flex-col items-center gap-2 py-4"
+          >
+            <button
+              type="button"
+              data-testid="show-more-expenses"
+              class="btn btn-press btn-quiet text-xs"
+              @click="showMoreExpenses"
             >
-              <button
-                type="button"
-                data-testid="show-more-expenses"
-                class="btn btn-press btn-quiet text-xs"
-                @click="showMoreExpenses"
-              >
-                {{ t('Show more ({count} left)', { count: remainingExpenses }) }}
-              </button>
-            </div>
-          </template>
+              {{ t('Show more ({count} left)', { count: remainingExpenses }) }}
+            </button>
+          </div>
         </section>
       </div>
     </template>
@@ -804,5 +776,67 @@ async function refresh(): Promise<void> {
       <RouterLink :to="{ name: 'new-group' }" class="btn btn-press btn-primary mt-4">{{ t('New group') }}
       </RouterLink>
     </div>
+    <Teleport to="body">
+      <div
+        v-if="isSearchOpen && group"
+        data-testid="search-overlay"
+        class="fixed inset-0 z-50 flex flex-col bg-[var(--surface)]"
+        role="dialog"
+        :aria-label="t('Search expenses')"
+      >
+        <div
+          class="flex items-center gap-2 border-b px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-3"
+          style="border-color: var(--border); background: var(--surface-raised)"
+        >
+          <FontAwesomeIcon :icon="faMagnifyingGlass" class="h-4 w-4 shrink-0 text-[var(--text-muted)]" aria-hidden="true" />
+          <input
+            ref="searchBox"
+            v-model="searchQuery"
+            type="search"
+            data-testid="expense-search"
+            enterkeyhint="search"
+            :placeholder="t('Search expenses')"
+            :aria-label="t('Search expenses')"
+            class="tap-target min-w-0 flex-1 bg-transparent outline-none"
+            @keydown.esc="closeSearch"
+          />
+          <button
+            type="button"
+            data-testid="close-search"
+            class="btn btn-press btn-quiet min-h-0 shrink-0 px-2 py-1"
+            :aria-label="t('Close the search')"
+            @click="closeSearch"
+          >
+            <FontAwesomeIcon :icon="faXmark" class="h-4 w-4" />
+          </button>
+        </div>
+        <section data-testid="search-results" class="mx-auto w-full max-w-2xl flex-1 overflow-y-auto overscroll-contain px-4 py-3">
+          <p class="mb-2 text-xs text-[var(--text-muted)]">
+            {{ searchResults.length === 1
+              ? t('1 expense found')
+              : t('{count} expenses found', { count: searchResults.length }) }}
+          </p>
+          <ul class="flex flex-col gap-2">
+            <li v-for="result in searchResults.slice(0, searchLimit)" :key="result.expense.id" @click="closeSearch">
+              <ExpenseCard
+                :expense="result.expense"
+                :match="result"
+                :group-id="group.id"
+                :currency="currency"
+                :colour="colourOf(result.expense.paidByMemberId)"
+                :category="categoryOf(result.expense)"
+                :member-name="memberName"
+                :with-year="isOtherYear(result.expense)"
+              />
+            </li>
+          </ul>
+          <div v-if="searchResults.length > searchLimit" class="flex justify-center py-4">
+            <button type="button" class="btn btn-press btn-quiet text-xs" @click="searchLimit += SEARCH_PAGE">
+              {{ t('Show more ({count} left)', { count: searchResults.length - searchLimit }) }}
+            </button>
+          </div>
+        </section>
+      </div>
+    </Teleport>
   </AppShell>
 </template>
