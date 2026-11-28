@@ -1,14 +1,28 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { reactive } from 'vue'
 import { RouterLinkStub } from '@vue/test-utils'
 import DashboardView from '@/views/DashboardView.vue'
 import { BOB, GROUP_ID, fakeApi, mountView, settle, testExpense, testGroup, waitFor } from '../support/viewHarness'
 
-let routeQuery: Record<string, string> = {}
-const replace = vi.fn()
+const nav = vi.hoisted(() => ({
+  route: null as unknown as { params: Record<string, string>; query: Record<string, string> },
+  stack: [] as Array<Record<string, string>>,
+}))
+const replace = vi.fn((to: { query?: Record<string, string> }) => {
+  if (to.query) nav.route.query = to.query
+})
+const push = vi.fn((to: { query?: Record<string, string> }) => {
+  nav.stack.push(nav.route.query)
+  window.history.replaceState({ back: '/previous' }, '')
+  if (to.query) nav.route.query = to.query
+})
+const back = vi.fn(() => {
+  nav.route.query = nav.stack.pop() ?? {}
+})
 
 vi.mock('vue-router', () => ({
-  useRoute: () => ({ params: { groupId: GROUP_ID }, query: routeQuery }),
-  useRouter: () => ({ push: vi.fn(), replace }),
+  useRoute: () => nav.route,
+  useRouter: () => ({ push, replace, back }),
   RouterLink: RouterLinkStub,
 }))
 
@@ -22,8 +36,12 @@ const order = (wrapper: Awaited<ReturnType<typeof mount>>['wrapper'], selector =
   wrapper.findAll(selector).map((card) => card.attributes('data-expense-id'))
 
 beforeEach(() => {
-  routeQuery = {}
+  nav.route = reactive({ params: { groupId: GROUP_ID }, query: {} })
+  nav.stack = []
+  window.history.replaceState(null, '')
   replace.mockClear()
+  push.mockClear()
+  back.mockClear()
 })
 
 describe('the expense list', () => {
@@ -75,7 +93,7 @@ describe('the expense list', () => {
 
 describe('the highlight of an expense just added', () => {
   it('highlights it once, then takes it out of the address so a reopen does not scroll again', async () => {
-    routeQuery = { month: `${today.slice(0, 8)}01`, added: 'fresh' }
+    nav.route.query = { month: `${today.slice(0, 8)}01`, added: 'fresh' }
 
     const { wrapper, expensesStore } = await mount([testExpense({ id: 'fresh', spentAt: at(today) })])
     await settle()
@@ -90,7 +108,7 @@ describe('the highlight of an expense just added', () => {
   })
 
   it('finds it among the waiting ones too', async () => {
-    routeQuery = { added: 'fresh', keep: 'this' }
+    nav.route.query = { added: 'fresh', keep: 'this' }
 
     const { wrapper } = await mount([testExpense({ id: 'fresh', pending: true, serverSeq: 0 })])
     await settle()
@@ -107,7 +125,7 @@ describe('searching the expenses', () => {
 
   const openSearch = async (wrapper: Awaited<ReturnType<typeof mount>>['wrapper']) => {
     await wrapper.find('[data-testid="open-search"]').trigger('click')
-    await settle(1)
+    await settle(2)
   }
 
   const inSearch = (wrapper: Awaited<ReturnType<typeof mount>>['wrapper']) =>
@@ -148,12 +166,26 @@ describe('searching the expenses', () => {
     expect(narrowed).toContain('2024')
   })
 
-  it('closes with its button or Escape, and starts over the next time', async () => {
+  it('puts itself in the history, so going back closes it', async () => {
+    const { wrapper } = await mount([testExpense({ id: 'dinner', description: 'Dinner', spentAt: at(today) })])
+    await openSearch(wrapper)
+
+    expect(push).toHaveBeenCalledWith({ query: { search: '1' } })
+    expect(wrapper.find('[data-testid="search-overlay"]').exists()).toBe(true)
+
+    back()
+    await settle(1)
+    expect(wrapper.find('[data-testid="search-overlay"]').exists()).toBe(false)
+  })
+
+  it('closes with its button or Escape by going back, and starts over the next time', async () => {
     const { wrapper } = await mount([testExpense({ id: 'dinner', description: 'Dinner', spentAt: at(today) })])
 
     await openSearch(wrapper)
     await wrapper.find('[data-testid="expense-search"]').setValue('zzz')
     await wrapper.find('[data-testid="close-search"]').trigger('click')
+    await settle(1)
+    expect(back).toHaveBeenCalledTimes(1)
     expect(wrapper.find('[data-testid="search-overlay"]').exists()).toBe(false)
 
     await openSearch(wrapper)
@@ -161,14 +193,33 @@ describe('searching the expenses', () => {
     expect(inSearch(wrapper)).toEqual(['dinner'])
 
     await wrapper.find('[data-testid="expense-search"]').trigger('keydown', { key: 'Escape' })
+    await settle(1)
+    expect(back).toHaveBeenCalledTimes(2)
     expect(wrapper.find('[data-testid="search-overlay"]').exists()).toBe(false)
   })
 
-  it('closes when an expense is picked from it', async () => {
-    const { wrapper } = await mount([testExpense({ id: 'dinner', description: 'Dinner', spentAt: at(today) })])
-    await openSearch(wrapper)
+  it('keeps what was typed when coming back to it from an expense', async () => {
+    const first = await mount([testExpense({ id: 'dinner', description: 'Dinner', spentAt: at(today) })])
+    await openSearch(first.wrapper)
+    await first.wrapper.find('[data-testid="expense-search"]').setValue('dinn')
+    first.wrapper.unmount()
 
-    await wrapper.find('[data-testid="search-results"] li').trigger('click')
+    const back = await mount([testExpense({ id: 'dinner', description: 'Dinner', spentAt: at(today) })])
+    await settle(1)
+
+    expect((back.wrapper.find('[data-testid="expense-search"]').element as HTMLInputElement).value).toBe('dinn')
+  })
+
+  it('opened straight from an address, closes without leaving the app', async () => {
+    nav.route.query = { search: '1', keep: 'this' }
+    const { wrapper } = await mount([testExpense({ id: 'dinner', description: 'Dinner', spentAt: at(today) })])
+    await settle(1)
+
+    await wrapper.find('[data-testid="close-search"]').trigger('click')
+    await settle(1)
+
+    expect(back).not.toHaveBeenCalled()
+    expect(replace).toHaveBeenCalledWith({ query: { keep: 'this' } })
     expect(wrapper.find('[data-testid="search-overlay"]').exists()).toBe(false)
   })
 

@@ -1,3 +1,6 @@
+<script lang="ts">
+const lastSearch = { text: '' }
+</script>
 <script setup lang="ts">
 import { t, intlLocale } from '@/i18n'
 import { computed, nextTick, onMounted, onUnmounted, ref, useTemplateRef, watch } from 'vue'
@@ -75,20 +78,36 @@ const waitingExpenses = computed(() => groupExpenses.value.filter(isWaiting))
 
 const listedExpenses = computed(() => groupExpenses.value.filter((expense) => !isWaiting(expense)))
 
-const searchQuery = ref('')
-const isSearchOpen = ref(false)
+const isSearchOpen = computed(() => route.query.search === '1')
+const searchQuery = ref(isSearchOpen.value ? lastSearch.text : '')
+watch(searchQuery, (text) => {
+  lastSearch.text = text
+})
 const searchBox = useTemplateRef<HTMLInputElement>('searchBox')
 
-async function openSearch(): Promise<void> {
-  isSearchOpen.value = true
-  await nextTick()
-  searchBox.value?.focus()
+function openSearch(): void {
+  searchQuery.value = ''
+  void router.push({ query: { ...route.query, search: '1' } })
 }
 
 function closeSearch(): void {
-  isSearchOpen.value = false
-  searchQuery.value = ''
+  if (!isSearchOpen.value) return
+
+  const cameFromThisScreen = typeof window !== 'undefined' && window.history.state?.back
+  if (cameFromThisScreen) {
+    router.back()
+    return
+  }
+
+  const { search: _search, ...rest } = route.query
+  void router.replace({ query: rest })
 }
+
+watch(isSearchOpen, async (open) => {
+  if (!open) return
+  await nextTick()
+  searchBox.value?.focus()
+})
 
 const searchResults = computed(() =>
   isSearchOpen.value
@@ -299,7 +318,6 @@ watch(sentinel, (element) => {
 })
 
 watch(() => group.value?.id, () => {
-  closeSearch()
   visibleCount.value = EXPENSE_PAGE
   openMonths.value = null
 })
@@ -817,7 +835,7 @@ async function refresh(): Promise<void> {
               : t('{count} expenses found', { count: searchResults.length }) }}
           </p>
           <ul class="flex flex-col gap-2">
-            <li v-for="result in searchResults.slice(0, searchLimit)" :key="result.expense.id" @click="closeSearch">
+            <li v-for="result in searchResults.slice(0, searchLimit)" :key="result.expense.id">
               <ExpenseCard
                 :expense="result.expense"
                 :match="result"
