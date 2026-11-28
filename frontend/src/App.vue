@@ -10,6 +10,7 @@ import ToastStack from '@/components/ui/ToastStack.vue'
 import { isNavigating } from '@/router'
 import { accentVariables, findAccent } from '@/domain/themes'
 import { setLocale } from '@/i18n'
+import { paintSystemBars } from '@/native/systemBars'
 
 const auth = useAuthStore()
 const expenses = useExpensesStore()
@@ -29,16 +30,8 @@ watchEffect(() => {
     root.style.setProperty(token, value)
   }
 
-  paintBrowserChrome()
+  void paintSystemBars(auth.theme)
 })
-
-function paintBrowserChrome(): void {
-  const meta = document.querySelector('meta[name="theme-color"]')
-  if (!meta) return
-
-  const surface = getComputedStyle(document.documentElement).getPropertyValue('--surface').trim()
-  if (surface) meta.setAttribute('content', surface)
-}
 
 onMounted(() => {
   window.addEventListener('online', () => void safeSync())
