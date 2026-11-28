@@ -56,8 +56,6 @@ services:
       # its own keys, and one under receipts is uploads that fail with a permission
       # error at the moment somebody attaches a photo.
       - /mnt/user/appdata/split-everything/dataprotection:/home/app/.aspnet/DataProtection-Keys
-    ports:
-      - '8091:8080'
     labels:
       - "traefik.enable=true"
       - "traefik.docker.network=proxy"
@@ -82,8 +80,6 @@ services:
     restart: unless-stopped
     depends_on:
       - api
-    ports:
-      - '8090:8080'
     labels:
       - "traefik.enable=true"
       - "traefik.docker.network=proxy"
