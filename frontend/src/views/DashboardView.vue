@@ -250,15 +250,52 @@ const defaultMonth = computed(() => {
 const isMonthOpen = (key: string): boolean =>
   openMonths.value ? openMonths.value.has(key) : key === defaultMonth.value
 
+const openingMonth = ref<string | null>(null)
+let openingTimer: ReturnType<typeof setTimeout> | undefined
+const closingMonth = ref<string | null>(null)
+const closingIds = ref<Set<string>>(new Set())
+let closingTimer: ReturnType<typeof setTimeout> | undefined
+
+function motionless(): boolean {
+  return typeof window.matchMedia === 'function'
+    && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+}
+
+const isMonthShown = (key: string): boolean => isMonthOpen(key) || closingMonth.value === key
+
+function stopClosing(): void {
+  clearTimeout(closingTimer)
+  closingMonth.value = null
+  closingIds.value = new Set()
+}
+
 function toggleMonth(key: string): void {
   const open = new Set(openMonths.value ?? (defaultMonth.value ? [defaultMonth.value] : []))
+  const closing = open.has(key)
 
-  if (open.has(key)) open.delete(key)
-  else open.add(key)
+  if (closing) {
+    const month = expenseMonths.value.find((entry) => entry.key === key)
+    stopClosing()
+    if (month && !motionless()) {
+      const shown = month.expenses.filter((expense) => visibleIds.value.has(expense.id))
+      closingIds.value = new Set(shown.map((expense) => expense.id))
+      closingMonth.value = key
+      closingTimer = setTimeout(stopClosing, 200 + Math.min(shown.length, 12) * 18)
+    }
+    open.delete(key)
+  } else {
+    if (closingMonth.value === key) stopClosing()
+    open.add(key)
+  }
 
   openMonths.value = open
 
-  if (openMonths.value.has(key)) revealThrough(key)
+  if (!closing) {
+    revealThrough(key)
+    openingMonth.value = key
+    clearTimeout(openingTimer)
+    openingTimer = setTimeout(() => { openingMonth.value = null }, 900)
+  }
 }
 
 function revealThrough(key: string): void {
@@ -325,6 +362,8 @@ watch(
 
 onUnmounted(() => {
   if (clearHighlight) clearTimeout(clearHighlight)
+  clearTimeout(openingTimer)
+  clearTimeout(closingTimer)
 })
 
 const openExpenses = computed(() =>
@@ -729,14 +768,23 @@ async function refresh(): Promise<void> {
                 </span>
               </div>
               <MonthRecap
-                v-if="isMonthOpen(month.key) && recaps.get(month.key)"
+                v-if="isMonthShown(month.key) && recaps.get(month.key)"
+                :class="closingMonth === month.key ? 'month-recap-out' : openingMonth === month.key ? 'month-recap-in' : ''"
                 :summary="recaps.get(month.key)!"
                 :currency="currency"
                 :name-of="memberName"
               />
-              <ul v-if="isMonthOpen(month.key)" class="mt-2 flex flex-col gap-2">
-                <template v-for="expense in month.expenses" :key="expense.id">
-                  <li v-if="visibleIds.has(expense.id)">
+              <ul
+                v-if="isMonthShown(month.key)"
+                data-testid="month-expenses"
+                class="mt-2 flex flex-col gap-2"
+                :class="closingMonth === month.key ? 'month-closing' : openingMonth === month.key ? 'month-opening' : ''"
+              >
+                <template v-for="(expense, index) in month.expenses" :key="expense.id">
+                  <li
+                    v-if="visibleIds.has(expense.id) || (closingMonth === month.key && closingIds.has(expense.id))"
+                    :style="{ '--i': Math.min(index, 12) }"
+                  >
                     <ExpenseCard
                       :expense="expense"
                       :group-id="group.id"
@@ -844,3 +892,59 @@ async function refresh(): Promise<void> {
     </Teleport>
   </AppShell>
 </template>
+<style scoped>
+.month-opening > li {
+  animation: expense-in 260ms cubic-bezier(0.2, 0.7, 0.3, 1) both;
+  animation-delay: calc(var(--i, 0) * 35ms);
+}
+
+.month-recap-in {
+  animation: expense-in 220ms ease-out both;
+}
+
+.month-closing {
+  pointer-events: none;
+}
+
+.month-closing > li {
+  animation: expense-out 180ms ease-in both;
+  animation-delay: calc(var(--i, 0) * 18ms);
+}
+
+.month-recap-out {
+  animation: expense-out 180ms ease-in both;
+}
+
+@keyframes expense-out {
+  from {
+    opacity: 1;
+    transform: none;
+  }
+
+  to {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+
+@keyframes expense-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .month-opening > li,
+  .month-recap-in,
+  .month-closing > li,
+  .month-recap-out {
+    animation: none;
+  }
+}
+</style>

@@ -29,16 +29,45 @@ export function fuzzyMatch(query: string, target: string): FuzzyMatch | null {
   if (needle.length > haystack.length) return null
 
   const indices: number[] = []
-  let score = 0
   let cursor = 0
-  let previousIndex = -1
 
   for (const character of needle) {
     const found = haystack.indexOf(character, cursor)
     if (found === -1) return null
 
     indices.push(found)
+    cursor = found + 1
+  }
 
+  const run = contiguousRun(haystack, needle)
+  const greedy = { score: scoreOf(haystack, needle, indices), indices }
+  if (!run) return greedy
+
+  const together = { score: scoreOf(haystack, needle, run), indices: run }
+  return together.score >= greedy.score ? together : greedy
+}
+
+function contiguousRun(haystack: string, needle: string): number[] | null {
+  let best = -1
+  let from = haystack.indexOf(needle)
+
+  while (from !== -1) {
+    if (from === 0 || isWordBoundary(haystack, from)) {
+      best = from
+      break
+    }
+    if (best === -1) best = from
+    from = haystack.indexOf(needle, from + 1)
+  }
+
+  return best === -1 ? null : Array.from({ length: needle.length }, (_, offset) => best + offset)
+}
+
+function scoreOf(haystack: string, needle: string, indices: readonly number[]): number {
+  let score = 0
+  let previousIndex = -1
+
+  for (const found of indices) {
     if (found === 0) {
       score += SCORE_START
     } else if (isWordBoundary(haystack, found)) {
@@ -53,14 +82,11 @@ export function fuzzyMatch(query: string, target: string): FuzzyMatch | null {
 
     score += SCORE_MATCH
     previousIndex = found
-    cursor = found + 1
   }
 
   if (haystack === needle) score += SCORE_EXACT
 
-  score -= haystack.length * PENALTY_LENGTH
-
-  return { score, indices }
+  return score - haystack.length * PENALTY_LENGTH
 }
 
 function isWordBoundary(text: string, index: number): boolean {

@@ -398,6 +398,22 @@ describe('DashboardView on the main group', () => {
       expect(wrapper.findAll('[data-testid="expense-card"]')).toHaveLength(3)
     })
 
+    it('animates the expenses in when a month is opened, not when it loads', async () => {
+      const { wrapper } = await mountView(DashboardView, {
+        api: fakeApi({ '/groups': () => testGroup() }),
+        expenses: acrossMonths(),
+      })
+      await settle()
+
+      expect(wrapper.find('.month-opening').exists()).toBe(false)
+
+      await wrapper.findAll('[data-testid="month-toggle"]')[1].trigger('click')
+      await settle()
+
+      const opened = wrapper.findAll('[data-testid="month-expenses"]')
+      expect(opened.some((list) => list.classes().includes('month-opening') && list.text().includes('Last month'))).toBe(true)
+    })
+
     it('closes the month that was open when it is tapped again', async () => {
       const { wrapper } = await mountView(DashboardView, {
         api: fakeApi({ '/groups': () => testGroup() }),
@@ -408,10 +424,12 @@ describe('DashboardView on the main group', () => {
       await wrapper.findAll('[data-testid="month-toggle"]')[0].trigger('click')
       await settle()
 
-      expect(wrapper.findAll('[data-testid="expense-card"]')).toHaveLength(0)
       expect(wrapper.findAll('[data-testid="month-toggle"]')[0].attributes('aria-expanded')).toBe(
         'false',
       )
+      expect(wrapper.find('.month-closing').exists()).toBe(true)
+      await vi.waitFor(() => expect(wrapper.findAll('[data-testid="expense-card"]')).toHaveLength(0))
+      expect(wrapper.find('.month-closing').exists()).toBe(false)
     })
 
     it('totals each month on its heading, open or closed', async () => {

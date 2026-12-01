@@ -112,27 +112,11 @@ describe('GroupSettingsView', () => {
         expect(wrapper.find('[data-testid="accent-amber"]').attributes('aria-pressed')).toBe('true')
       })
 
-      it('gives the group back to whatever colour each person chose', async () => {
-        const client = api({ '/groups': () => testGroup({ themeName: 'amber' }) })
+      it('offers no way to drop the group colour', async () => {
         const { wrapper } = await mountView(GroupSettingsView, {
-          api: client,
+          api: api({ '/groups': () => testGroup({ themeName: 'amber' }) }),
           groups: [testGroup({ themeName: 'amber' })],
         })
-        await settle()
-
-        await wrapper.find('[data-testid="clear-group-colour"]').trigger('click')
-        await settle(1)
-        await wrapper.find('[data-testid="save-settings"]').trigger('click')
-        await settle()
-
-        expect(client.patch).toHaveBeenCalledWith(
-          `/groups/${GROUP_ID}`,
-          expect.objectContaining({ themeName: '' }),
-        )
-      })
-
-      it('offers nothing to clear when the group has no colour of its own', async () => {
-        const { wrapper } = await mountView(GroupSettingsView, { api: api() })
         await settle()
 
         expect(wrapper.find('[data-testid="clear-group-colour"]').exists()).toBe(false)
@@ -520,10 +504,10 @@ describe('GroupSettingsView', () => {
     vi.unstubAllGlobals()
   })
 
-  it('explains that the link alone grants nothing', async () => {
+  it('keeps the invite section free of the sign-in note', async () => {
     const { wrapper } = await mountView(GroupSettingsView, { api: api() })
 
-    expect(textOf(wrapper)).toContain('sign in with Google to join')
+    expect(textOf(wrapper)).not.toContain('sign in with Google to join')
   })
 
   it('copies the invite link', async () => {
@@ -557,10 +541,39 @@ describe('GroupSettingsView', () => {
     const client = api({ '/groups/group-1/archive': () => testGroup({ isArchived: true }) })
     const { wrapper } = await mountView(GroupSettingsView, { api: client })
 
-    await wrapper.findAll('button').find((b) => b.text().includes('Archive this group'))!.trigger('click')
+    await wrapper.find('[data-testid="archive-open"]').trigger('click')
+    await settle(1)
+    await wrapper.find('[data-testid="archive-name"]').setValue(testGroup().name)
+    await wrapper.find('[data-testid="archive-confirm-button"]').trigger('click')
     await settle()
 
     expect(replace).toHaveBeenCalledWith({ name: 'dashboard' })
+  })
+
+  it('titles the archive card Administration, without the archiving note', async () => {
+    const { wrapper } = await mountView(GroupSettingsView, { api: api() })
+
+    const card = wrapper.find('[data-testid="administration"]')
+    expect(card.find('h2').text()).toBe('Administration')
+    expect(textOf(wrapper)).not.toContain('Archiving freezes a group')
+  })
+
+  it('archives only once the group name is typed', async () => {
+    const client = api({ '/groups/group-1/archive': () => testGroup({ isArchived: true }) })
+    replace.mockClear()
+    const { wrapper } = await mountView(GroupSettingsView, { api: client })
+
+    await wrapper.find('[data-testid="archive-open"]').trigger('click')
+    await settle(1)
+    const confirm = wrapper.find('[data-testid="archive-confirm-button"]')
+    expect(confirm.attributes('disabled')).toBeDefined()
+
+    await wrapper.find('[data-testid="archive-name"]').setValue('Not the name')
+    await confirm.trigger('click')
+    await settle()
+
+    expect(client.post.mock.calls.some(([path]: unknown[]) => String(path).includes('/archive'))).toBe(false)
+    expect(replace).not.toHaveBeenCalled()
   })
 
   it('offers to reopen an archived group instead', async () => {
@@ -586,12 +599,6 @@ describe('GroupSettingsView', () => {
     await settle()
 
     expect(client.post).toHaveBeenCalledWith(`/groups/${GROUP_ID}/unarchive`)
-  })
-
-  it('says archiving deletes nothing', async () => {
-    const { wrapper } = await mountView(GroupSettingsView, { api: api() })
-
-    expect(textOf(wrapper)).toContain('without deleting anything')
   })
 
   it('reports a refused invite', async () => {
@@ -977,6 +984,39 @@ describe('GroupSettingsView', () => {
     )
     expect(link.exists()).toBe(true)
     expect(link.props('to')).toEqual({ name: 'file-expenses', params: { groupId: GROUP_ID } })
+  })
+
+  it('shows the leave-out info button only when open, left of the count', async () => {
+    const { wrapper } = await mountView(GroupSettingsView, { api: api() })
+    await settle()
+    expect(wrapper.find('[data-testid="ignored-names-info-button"]').exists()).toBe(false)
+
+    await wrapper.find('[data-testid="ignored-names-toggle"]').trigger('click')
+    await settle()
+
+    const info = wrapper.find('[data-testid="ignored-names-info-button"]').element
+    const count = wrapper.find('[data-testid="ignored-names-toggle"]').element.parentElement!
+      .querySelector('[data-testid="section-count"]')!
+    expect(info.compareDocumentPosition(count) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+    expect(textOf(wrapper)).not.toContain('The rent is bigger than everything else')
+
+    await wrapper.find('[data-testid="ignored-names-info-button"]').trigger('click')
+    await settle(1)
+    expect(wrapper.find('[data-testid="ignored-names-info-panel"]').text()).toContain('The rent is bigger than everything else')
+  })
+
+  it('puts adding a category and filing existing expenses side by side', async () => {
+    const { wrapper } = await mountView(GroupSettingsView, { api: api() })
+    await settle()
+    await wrapper.find('[data-testid="categories-toggle"]').trigger('click')
+    await settle()
+
+    const add = wrapper.find('[data-testid="add-category"]')
+    const file = wrapper.find('[data-testid="file-expenses-link"]')
+    expect(add.exists()).toBe(true)
+    expect(file.exists()).toBe(true)
+    expect(add.element.parentElement).toBe(file.element.parentElement)
+    expect(add.element.parentElement?.className).toContain('grid-cols-2')
   })
 
   describe('names to leave out of the highlights', () => {

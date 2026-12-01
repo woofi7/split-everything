@@ -11,6 +11,7 @@ const props = defineProps<{
   categories: Category[]
   description: string
   isSaving?: boolean
+  leftAligned?: boolean
 }>()
 
 const emit = defineEmits<{ save: [CategoryDraft[]]; revert: [] }>()
@@ -94,7 +95,7 @@ function revert(): void {
 </script>
 <template>
   <div>
-    <p class="mb-3 text-xs text-[var(--text-muted)]">{{ description }}</p>
+    <p v-if="description" class="mb-3 text-xs text-[var(--text-muted)]">{{ description }}</p>
     <ul class="flex flex-col gap-3">
       <li
         v-for="(row, index) in rows"
@@ -174,7 +175,7 @@ function revert(): void {
           />
         </div>
         <label class="mt-2 flex flex-col gap-1">
-          <span class="text-xs text-[var(--text-muted)]">{{ t('Words that file an expense here') }}</span>
+          <span class="text-xs text-[var(--text-muted)]">{{ t('List of words in the filter') }}</span>
           <input
             v-model="row.keywords"
             type="text"
@@ -186,20 +187,23 @@ function revert(): void {
         </label>
       </li>
     </ul>
-    <button
-      v-if="rows.length < MOST"
-      type="button"
-      data-testid="add-category"
-      class="btn btn-press btn-secondary mt-3 min-h-0 px-3 py-1.5 text-xs"
-      style="border-color: var(--border)"
-      @click="add"
-    >{{ t('Add a category') }}
-    </button>
+    <div v-if="rows.length < MOST || $slots.actions" class="mt-3 grid grid-cols-2 gap-2">
+      <button
+        v-if="rows.length < MOST"
+        type="button"
+        data-testid="add-category"
+        :class="['btn btn-press btn-secondary w-full', leftAligned ? 'justify-start' : '']"
+        style="border-color: var(--border)"
+        @click="add"
+      >{{ t('Add a category') }}
+      </button>
+      <slot name="actions" />
+    </div>
     <div v-if="isDirty" class="mt-3 flex gap-2">
       <button
         type="button"
         data-testid="cancel-categories"
-        class="btn btn-press btn-secondary flex-1"
+        :class="['btn btn-press btn-secondary flex-1', leftAligned ? 'justify-start' : '']"
         style="border-color: var(--border)"
         :disabled="isSaving"
         @click="revert"
@@ -208,7 +212,7 @@ function revert(): void {
       <button
         type="button"
         data-testid="save-categories"
-        class="btn btn-press btn-primary flex-1"
+        :class="['btn btn-press btn-primary flex-1', leftAligned ? 'justify-start' : '']"
         :disabled="isSaving"
         @click="save"
       >

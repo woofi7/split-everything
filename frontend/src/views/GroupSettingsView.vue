@@ -18,6 +18,7 @@ import { useExpensesStore } from '@/stores/expenses'
 import { compileNamePattern } from '@/domain/namePatterns'
 import CategoryEditor from '@/components/groups/CategoryEditor.vue'
 import CollapsibleSection from '@/components/ui/CollapsibleSection.vue'
+import InfoTip from '@/components/ui/InfoTip.vue'
 import type { CategoryDraft } from '@/stores/groups'
 import { useAuthStore } from '@/stores/auth'
 import { useApi } from '@/api/provider'
@@ -449,7 +450,18 @@ async function copyInviteLink(): Promise<void> {
   }
 }
 
+const isArchiveOpen = ref(false)
+const archiveName = ref('')
+const isArchiveNameRight = computed(() =>
+  !!group.value && archiveName.value.trim() === group.value.name.trim())
+
+function closeArchive(): void {
+  isArchiveOpen.value = false
+  archiveName.value = ''
+}
+
 async function archive(): Promise<void> {
+  if (!isArchiveNameRight.value) return
   try {
     await groups.archive(groupId.value)
     await router.replace({ name: 'dashboard' })
@@ -501,21 +513,11 @@ async function unarchive(): Promise<void> {
       </div>
       <div class="mt-1 flex flex-col gap-2">
         <span class="text-sm text-[var(--text-muted)]">{{ t('Group colour') }}</span>
-        <p class="text-xs text-[var(--text-muted)]">{{ t('Set for everyone in the group. The whole app wears it while you are on this group.') }}
-        </p>
         <AccentChoice
           :value="themeName"
           :label="t('Group colour')"
           @pick="themeName = $event"
         />
-        <button
-          v-if="themeName"
-          type="button"
-          data-testid="clear-group-colour"
-          class="self-start text-xs text-accent"
-          @click="themeName = ''"
-        >{{ t('No colour of its own') }}
-        </button>
       </div>
       <button type="submit" class="hidden" aria-hidden="true" tabindex="-1" />
     </form>
@@ -526,8 +528,11 @@ async function unarchive(): Promise<void> {
         <label
           v-for="choice in SPLIT_CHOICES"
           :key="choice.value"
-          class="flex cursor-pointer items-start gap-3 rounded-lg p-2"
-          :class="splitType === choice.value ? 'bg-[var(--surface-sunken)]' : ''"
+          class="flex items-start gap-3 rounded-lg p-2"
+          :class="[
+            splitType === choice.value ? 'bg-[var(--surface-sunken)]' : '',
+            canAdminister ? 'cursor-pointer' : 'cursor-not-allowed',
+          ]"
         >
           <input
             type="radio"
@@ -613,7 +618,7 @@ async function unarchive(): Promise<void> {
       <RouterLink
         :to="{ name: 'group-duplicates', params: { groupId } }"
         data-testid="duplicates-link"
-        class="btn btn-press btn-secondary w-full"
+        class="btn btn-press btn-secondary w-full justify-start"
         style="border-color: var(--border)"
       >{{ t('Find duplicate expenses') }}
       </RouterLink>
@@ -622,29 +627,35 @@ async function unarchive(): Promise<void> {
       <CategoryEditor
         :categories="categories"
         :is-saving="isSavingCategories"
+        left-aligned
         :description="hasOwnCategories
           ? t('This group keeps its own list. Words are matched against what an expense is called, longest first, so uber eats beats uber.')
-          : t('This group uses the list the server ships. Saving any change here takes a copy of it, and the group keeps that copy from then on.')"
+          : ''"
         @save="saveCategories"
-      />
-      <RouterLink
-        :to="{ name: 'file-expenses', params: { groupId } }"
-        data-testid="file-expenses-link"
-        class="btn btn-press btn-secondary mt-3 w-full"
-        style="border-color: var(--border)"
-      >{{ t('File existing expenses') }}
-      </RouterLink>
+      >
+        <template #actions>
+          <RouterLink
+            :to="{ name: 'file-expenses', params: { groupId } }"
+            data-testid="file-expenses-link"
+            class="btn btn-press btn-secondary w-full justify-start"
+            style="border-color: var(--border)"
+          >{{ t('File existing expenses') }}
+          </RouterLink>
+        </template>
+      </CategoryEditor>
     </CollapsibleSection>
     <CollapsibleSection
       :title="t('Leave out of the totals')"
       :count="ignoredPatterns.length"
       testid="ignored-names"
     >
-      <p class="text-xs text-[var(--text-muted)]">{{ t('The rent is bigger than everything else every month, so it drowns out what the group actually spent. Names matching these are kept out of the month and group totals, and skipped when picking the biggest expense. Each total says how much it left out, so nothing goes missing.') }}
-      </p>
-      <p class="mt-1 text-xs text-[var(--text-muted)]">{{ t('Balances and who owes whom never change: the rent is still money somebody paid and somebody owes.') }}
-      </p>
-      <p class="mt-1 text-xs text-[var(--text-muted)]">{{ t('A name matches if it contains what you type. Use * for anything: Loyer* matches everything starting with Loyer.') }}
+      <template #info>
+        <InfoTip :label="t('About leaving names out of the totals')" testid="ignored-names-info">
+          <p>{{ t('The rent is bigger than everything else every month, so it drowns out what the group actually spent. Names matching these are kept out of the month and group totals, and skipped when picking the biggest expense. Each total says how much it left out, so nothing goes missing.') }}</p>
+          <p>{{ t('Balances and who owes whom never change: the rent is still money somebody paid and somebody owes.') }}</p>
+        </InfoTip>
+      </template>
+      <p class="text-xs text-[var(--text-muted)]">{{ t('A name matches if it contains what you type. Use * for anything: Loyer* matches everything starting with Loyer.') }}
       </p>
       <div class="mt-3 flex flex-col gap-2">
         <div
@@ -688,14 +699,12 @@ async function unarchive(): Promise<void> {
           v-if="ignoredPatterns.length < 10"
           type="button"
           data-testid="add-pattern"
-          class="btn btn-press btn-secondary min-h-0 self-start px-3 py-1.5 text-xs"
+          class="btn btn-press btn-secondary min-h-0 self-start px-3 py-1.5 text-xs justify-start"
           style="border-color: var(--border)"
           @click="addPattern"
         >{{ t('Add a name to skip') }}
         </button>
       </div>
-      <p class="mt-3 text-xs text-[var(--text-muted)]">{{ t('Anyone in the group can change this. It only decides what the totals say, and never what anybody owes.') }}
-      </p>
     </CollapsibleSection>
     <section class="surface-card mb-4 p-4">
       <div class="mb-2 flex items-center justify-between gap-2">
@@ -818,7 +827,7 @@ async function unarchive(): Promise<void> {
         <div class="flex gap-2">
           <button
             type="button"
-            class="btn btn-press btn-secondary flex-1"
+            class="btn btn-press btn-secondary flex-1 justify-start"
             style="border-color: var(--border)"
             @click="isMergeOpen = false"
           >{{ t('Cancel') }}
@@ -826,7 +835,7 @@ async function unarchive(): Promise<void> {
           <button
             type="button"
             data-testid="merge-confirm-button"
-            class="btn btn-press btn-danger flex-1"
+            class="btn btn-press btn-danger flex-1 justify-start"
             :disabled="!isMergeReady || isMerging"
             @click="confirmMerge"
           >
@@ -841,9 +850,7 @@ async function unarchive(): Promise<void> {
       />
     </section>
     <section class="surface-card mb-4 p-4">
-      <h2 class="mb-2 text-sm font-medium text-[var(--text-muted)]">{{ t('Invite someone') }}</h2>
-      <p class="mb-3 text-xs text-[var(--text-muted)]">{{ t('They sign in with Google to join, so the link alone gives no access.') }}
-      </p>
+      <h2 class="mb-3 text-sm font-medium text-[var(--text-muted)]">{{ t('Invite someone') }}</h2>
       <div class="flex gap-2">
         <input
           v-model="inviteEmail"
@@ -854,7 +861,7 @@ async function unarchive(): Promise<void> {
         />
         <button
           type="button"
-          class="btn btn-press btn-primary"
+          class="btn btn-press btn-primary justify-start"
           @click="createInvite"
         >{{ t('Invite') }}
         </button>
@@ -866,25 +873,64 @@ async function unarchive(): Promise<void> {
         </p>
         <button
           type="button"
-          class="btn btn-press btn-secondary"
+          class="btn btn-press btn-secondary justify-start"
           style="border-color: var(--border)"
           @click="copyInviteLink"
         >{{ t('Copy the invite link') }}
         </button>
       </div>
     </section>
-    <section class="surface-card flex flex-col gap-3 p-4">
+    <section class="surface-card flex flex-col gap-3 p-4" data-testid="administration">
+      <h2 class="text-sm font-medium text-[var(--text-muted)]">{{ t('Administration') }}</h2>
       <button
-        v-if="!group?.isArchived"
+        v-if="!group?.isArchived && !isArchiveOpen"
         type="button"
+        data-testid="archive-open"
         class="btn btn-press btn-secondary w-full justify-start"
-        @click="archive"
+        @click="isArchiveOpen = true"
       >{{ t('Archive this group') }}
       </button>
+      <div
+        v-else-if="!group?.isArchived"
+        data-testid="archive-confirm"
+        class="flex flex-col gap-3 rounded-lg border p-3"
+        style="border-color: var(--color-owing)"
+        role="alertdialog"
+        :aria-label="t('Archive this group')"
+      >
+        <label class="flex flex-col gap-1">
+          <span class="text-sm">{{ t('Type {name} to archive it', { name: group?.name ?? '' }) }}</span>
+          <input
+            id="archive-name"
+            v-model="archiveName"
+            type="text"
+            data-testid="archive-name"
+            autocomplete="off"
+            :placeholder="group?.name"
+            class="tap-target rounded-lg border bg-[var(--surface)] px-3 text-sm"
+            style="border-color: var(--border)"
+          />
+        </label>
+        <div class="flex gap-2">
+          <button
+            type="button"
+            class="btn btn-press btn-secondary flex-1 justify-start"
+            style="border-color: var(--border)"
+            @click="closeArchive"
+          >{{ t('Cancel') }}
+          </button>
+          <button
+            type="button"
+            data-testid="archive-confirm-button"
+            class="btn btn-press btn-danger flex-1 justify-start"
+            :disabled="!isArchiveNameRight"
+            @click="archive"
+          >{{ t('Archive') }}
+          </button>
+        </div>
+      </div>
       <button v-else type="button" class="btn btn-press btn-secondary w-full justify-start" @click="unarchive">{{ t('Reopen this group') }}
       </button>
-      <p class="text-xs text-[var(--text-muted)]">{{ t('Archiving freezes a group without deleting anything. Balances and history stay readable.') }}
-      </p>
     </section>
     <IconPicker
       :open="isPickingIcon"
@@ -902,7 +948,7 @@ async function unarchive(): Promise<void> {
       <button
         type="button"
         data-testid="cancel-changes"
-        class="btn btn-press btn-secondary shadow-lg"
+        class="btn btn-press btn-secondary shadow-lg justify-start"
         style="border-color: var(--border)"
         :disabled="isSaving"
         @click="revert"
@@ -911,7 +957,7 @@ async function unarchive(): Promise<void> {
       <button
         type="button"
         data-testid="save-settings"
-        class="btn btn-press btn-primary shadow-lg"
+        class="btn btn-press btn-primary shadow-lg justify-start"
         :disabled="isSaving || splitProblem !== null"
         @click="save"
       >

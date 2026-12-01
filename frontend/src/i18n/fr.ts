@@ -72,8 +72,6 @@ export const fr: Record<string, string> = {
   '{amount} in all': '{amount} en tout',
   '{amount} in all, with what is left out': '{amount} en tout, avec ce qui est exclu',
   'Leave out of the totals': 'Exclure des totaux',
-  'Anyone in the group can change this. It only decides what the totals say, and never what anybody owes.':
-    "N'importe qui dans le groupe peut modifier ceci. Cela ne change que ce qu'affichent les totaux, jamais ce que quelqu'un doit.",
   'The rent is bigger than everything else every month, so it drowns out what the group actually spent. Names matching these are kept out of the month and group totals, and skipped when picking the biggest expense. Each total says how much it left out, so nothing goes missing.':
     "Le loyer est plus gros que tout le reste chaque mois : il noie ce que le groupe a vraiment dépensé. Les noms correspondants sont exclus des totaux du mois et du groupe, et ignorés au moment de choisir la plus grosse dépense. Chaque total indique ce qu'il exclut : rien ne disparaît.",
   'Balances and who owes whom never change: the rent is still money somebody paid and somebody owes.':
@@ -166,15 +164,12 @@ export const fr: Record<string, string> = {
     '{name} ajoutée. Ce groupe garde maintenant sa propre liste de catégories.',
   'Could not add that category. It needs a connection.':
     "Impossible d'ajouter cette catégorie : une connexion est nécessaire.",
-  'Words that file an expense here': 'Mots qui classent une dépense ici',
   'metro, iga, epicerie': 'metro, iga, epicerie',
   'Colour': 'Couleur',
   'Move up': 'Monter',
   'Move down': 'Descendre',
   'This group keeps its own list. Words are matched against what an expense is called, longest first, so uber eats beats uber.':
     "Ce groupe garde sa propre liste. Les mots sont comparés au nom de la dépense, le plus long d'abord : uber eats l'emporte sur uber.",
-  'This group uses the list the server ships. Saving any change here takes a copy of it, and the group keeps that copy from then on.':
-    "Ce groupe utilise la liste du serveur. Enregistrer une modification ici en prend une copie, que le groupe conserve ensuite.",
   'Every group starts from this list. A group that has edited its own keeps that one, and nothing here reaches it.':
     "Chaque groupe part de cette liste. Un groupe qui a modifié la sienne la conserve, et rien d'ici ne l'atteint.",
   'Could not read the categories.': 'Impossible de lire les catégories.',
@@ -287,9 +282,6 @@ export const fr: Record<string, string> = {
   'Add a comment': 'Ajouter un commentaire',
 
   'Group colour': 'Couleur du groupe',
-  'Set for everyone in the group. The whole app wears it while you are on this group.':
-    "Définie pour tout le monde dans le groupe. L'application entière la porte tant que vous êtes sur ce groupe.",
-  'No colour of its own': 'Aucune couleur propre',
 
 
   archived: 'archivé',
@@ -330,14 +322,15 @@ export const fr: Record<string, string> = {
   'Choose both. This cannot be undone.': 'Choisissez les deux. Cette action est irréversible.',
   'Merge two people': 'Fusionner deux personnes',
   'Invite someone': "Inviter quelqu'un",
-  'They sign in with Google to join, so the link alone gives no access.':
-    'La personne se connecte avec Google pour rejoindre le groupe : le lien seul ne donne aucun accès.',
   Invite: 'Inviter',
   'Copy the invite link': "Copier le lien d'invitation",
   'Archive this group': 'Archiver ce groupe',
+  Administration: 'Administration',
+  'Type {name} to archive it': "Tapez {name} pour l'archiver",
+  Archive: 'Archiver',
+  'List of words in the filter': 'Liste des mots du filtre',
+  'About leaving names out of the totals': 'À propos des noms exclus des totaux',
   'Reopen this group': 'Rouvrir ce groupe',
-  'Archiving freezes a group without deleting anything. Balances and history stay readable.':
-    "L'archivage gèle un groupe sans rien supprimer. Les soldes et l'historique restent consultables.",
   'Group settings': 'Paramètres du groupe',
   'Email, or leave blank for a link': 'Courriel, ou laisser vide pour un lien',
   'Group icon': 'Icône du groupe',
@@ -533,6 +526,9 @@ export const fr: Record<string, string> = {
   'Used in this group': 'Utilisés dans ce groupe',
   'Country': 'Pays',
   'Search expenses': 'Chercher une dépense',
+  'Search activity': "Rechercher dans l'activité",
+  '1 entry found': '1 entrée trouvée',
+  '{count} entries found': '{count} entrées trouvées',
   'Close the search': 'Fermer la recherche',
   '1 expense found': '1 dépense trouvée',
   '{count} expenses found': '{count} dépenses trouvées',

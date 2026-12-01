@@ -100,6 +100,7 @@ describe('the app languages', () => {
       'Exact',
       'Version {version}',
       'metro, iga, epicerie',
+      'Administration',
     ])
 
     const suspicious = Object.entries(fr)
