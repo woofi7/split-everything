@@ -266,8 +266,6 @@ export const fr: Record<string, string> = {
   Group: 'Groupe',
   Split: 'Partage',
   Between: 'Entre',
-  'Saved on this device straight away, and synced when you are back online.':
-    'Enregistrée immédiatement sur cet appareil, puis synchronisée dès votre retour en ligne.',
   Groceries: 'Épicerie',
   'Waiting to sync': 'En attente de synchronisation',
   Amount: 'Montant',

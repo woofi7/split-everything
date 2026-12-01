@@ -231,10 +231,21 @@ describe('ExpenseFormView', () => {
     expect(await db.outbox.count()).toBe(1)
   })
 
-  it('says the expense is saved on the device and synced later', async () => {
+  it('does not show a saved-on-this-device note', async () => {
     const { wrapper } = await mountView()
 
-    expect(wrapper.text()).toContain('Saved on this device straight away')
+    expect(wrapper.text()).not.toContain('Saved on this device')
+  })
+
+  it('puts who paid on the left and the country on the right', async () => {
+    groupOverrides = { optionalFields: ['country'] }
+    const { wrapper } = await mountView()
+    const html = wrapper.html()
+    const paidBy = html.indexOf('Who paid')
+    const country = html.indexOf('Country')
+
+    expect(paidBy).toBeGreaterThan(-1)
+    expect(country).toBeGreaterThan(paidBy)
   })
 
   it('explains an unbalanced percentage split instead of just refusing', async () => {

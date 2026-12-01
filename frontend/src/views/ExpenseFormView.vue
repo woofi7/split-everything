@@ -749,14 +749,6 @@ async function save(): Promise<void> {
             @create="createCategory"
           />
         </div>
-        <label v-if="showCountry" class="flex min-w-0 flex-col gap-1">
-          <span class="text-xs text-[var(--text-muted)]">{{ t('Country') }}</span>
-          <CountryPicker
-            :model-value="countryCode"
-            :suggested="groupCountries.suggested"
-            @update:model-value="chooseCountry"
-          />
-        </label>
         <label v-if="!isShared" class="flex min-w-0 flex-col gap-1">
           <span class="text-xs text-[var(--text-muted)]">{{ t('Who paid') }}</span>
           <SearchSelect
@@ -764,6 +756,14 @@ async function save(): Promise<void> {
             :options="members.map((member) => ({ value: member.id, label: member.displayName }))"
             :title="t('Who paid')"
             testid="paid-by"
+          />
+        </label>
+        <label v-if="showCountry" class="flex min-w-0 flex-col gap-1">
+          <span class="text-xs text-[var(--text-muted)]">{{ t('Country') }}</span>
+          <CountryPicker
+            :model-value="countryCode"
+            :suggested="groupCountries.suggested"
+            @update:model-value="chooseCountry"
           />
         </label>
       </div>
@@ -896,8 +896,6 @@ async function save(): Promise<void> {
       </label>
       <p v-if="previewProblem" class="text-xs text-[var(--text-muted)]" aria-live="polite">
         {{ previewProblem }}
-      </p>
-      <p class="text-center text-[11px] text-[var(--text-muted)]">{{ t('Saved on this device straight away, and synced when you are back online.') }}
       </p>
       <button
         type="submit"
